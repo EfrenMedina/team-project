@@ -81,6 +81,18 @@ public class InMemoryUserDataAccessObject
   }
 
   /**
+   * Finds the trading account that belongs to a user.
+   *
+   * @param userId the id of the account's owner
+   * @return the account, or an empty {@code Optional} if the user has none
+   */
+  public Optional<Account> findAccountByUserId(String userId) {
+    return accountsById.values().stream()
+        .filter(account -> account.getUserId().equals(userId))
+        .findFirst();
+  }
+
+  /**
    * Returns the map key for a username.
    *
    * @param username the username as typed

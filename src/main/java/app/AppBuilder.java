@@ -1,6 +1,7 @@
 package app;
 
 import dataaccess.InMemorySessionHolder;
+import dataaccess.InMemoryTradeDataAccessObject;
 import dataaccess.InMemoryUserDataAccessObject;
 import dataaccess.Pbkdf2PasswordHasher;
 import entity.UuidIdGenerator;
@@ -17,6 +18,9 @@ import interfaceadapter.navigation.NavigationController;
 import interfaceadapter.signup.SignupController;
 import interfaceadapter.signup.SignupPresenter;
 import interfaceadapter.signup.SignupViewModel;
+import interfaceadapter.tradehistory.TradeHistoryController;
+import interfaceadapter.tradehistory.TradeHistoryPresenter;
+import interfaceadapter.tradehistory.TradeHistoryViewModel;
 import java.awt.CardLayout;
 import java.awt.Dimension;
 import java.time.Clock;
@@ -29,6 +33,7 @@ import usecase.login.LoginInteractor;
 import usecase.logout.LogoutInteractor;
 import usecase.shared.PasswordHasher;
 import usecase.signup.SignupInteractor;
+import usecase.tradehistory.TradeHistoryInteractor;
 import view.DashboardView;
 import view.LoginView;
 import view.NavLink;
@@ -37,6 +42,7 @@ import view.ShellView;
 import view.SidebarItem;
 import view.TabBar;
 import view.Theme;
+import view.TradeHistoryView;
 import view.ViewManager;
 
 /**
@@ -158,7 +164,7 @@ public class AppBuilder {
   public AppBuilder addLogoutUseCase() {
     // Add each new view model that holds user data to this list.
     List<ClearedOnLogout> screensToClear =
-        List.of(loggedInViewModel, loginViewModel, signupViewModel);
+        List.of(loggedInViewModel, loginViewModel, signupViewModel, tradeHistoryViewModel);
     LogoutPresenter presenter = new LogoutPresenter(screensToClear, viewManagerModel);
     logoutController = new LogoutController(new LogoutInteractor(sessionHolder, presenter));
     return this;
@@ -266,18 +272,39 @@ public class AppBuilder {
 
   // ---- 08 Trade history (US-08) ----
 
+  /** The Trade history screen's state. */
+  private final TradeHistoryViewModel tradeHistoryViewModel = new TradeHistoryViewModel();
+
+  /**
+   * Trades in memory in both data modes until the SQLite version exists. Buy and sell call
+   * {@code save} on this to record each trade.
+   */
+  private final InMemoryTradeDataAccessObject tradeDataAccess =
+      new InMemoryTradeDataAccessObject(userDataAccess);
+
+  private TradeHistoryView tradeHistoryView;
+
   /** Adds the trade history screen. */
   public AppBuilder addTradeHistoryView() {
-    return addScreen(
-        ViewNames.TRADE_HISTORY,
-        SidebarItem.HISTORY,
-        new PlaceholderView(
-            "Trade history",
-            null,
-            "US-08",
-            "08-trade-history.svg",
-            navigation,
-            List.of(new NavLink("Click a trade", ViewNames.STOCK_DETAIL))));
+    tradeHistoryView = new TradeHistoryView(tradeHistoryViewModel);
+    return addScreen(ViewNames.TRADE_HISTORY, SidebarItem.HISTORY, tradeHistoryView);
+  }
+
+  /**
+   * Connects the Trade history screen to the trade history use case.
+   *
+   * @return this builder
+   * @throws IllegalStateException if {@link #addTradeHistoryView} hasn't been called
+   */
+  public AppBuilder addTradeHistoryUseCase() {
+    if (tradeHistoryView == null) {
+      throw new IllegalStateException("Call addTradeHistoryView() before adding its use case");
+    }
+    TradeHistoryPresenter presenter = new TradeHistoryPresenter(tradeHistoryViewModel);
+    TradeHistoryInteractor interactor =
+        new TradeHistoryInteractor(tradeDataAccess, presenter, sessionHolder);
+    tradeHistoryView.setController(new TradeHistoryController(interactor, presenter));
+    return this;
   }
 
   // ---- 09 Account statement (US-11) ----
