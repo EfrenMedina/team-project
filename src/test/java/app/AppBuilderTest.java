@@ -18,6 +18,7 @@ import java.util.concurrent.TimeUnit;
 import javax.swing.AbstractButton;
 import javax.swing.JLabel;
 import javax.swing.JPasswordField;
+import javax.swing.JTable;
 import javax.swing.JTextField;
 import javax.swing.SwingUtilities;
 import org.junit.jupiter.api.BeforeEach;
@@ -60,6 +61,7 @@ class AppBuilderTest {
             .addSignupUseCase()
             .addLoginUseCase()
             .addBuyUseCase()
+            .addTradeHistoryUseCase()
             .addLogoutUseCase();
   }
 
@@ -161,6 +163,44 @@ class AppBuilderTest {
     waitForLabelStartingWith(card(ViewNames.TRADE_TICKET), "Bought 2 AAPL");
   }
 
+  @Test
+  void signUpThenBuy_thenOpenTradeHistory_showsTheTrade() throws Exception {
+    builder.showFirstScreen();
+
+    // Sign up, which logs the new user in
+    List<JTextField> usernames = textFields(card(ViewNames.LOGIN));
+    List<JPasswordField> passwords = all(card(ViewNames.LOGIN), JPasswordField.class);
+    onSwingThread(() -> {
+      usernames.get(1).setText("carol");
+      passwords.get(1).setText(PASSWORD);
+      passwords.get(2).setText(PASSWORD);
+      button(card(ViewNames.LOGIN), "Create account").doClick();
+    });
+    waitForScreen(ViewNames.DASHBOARD);
+
+    // Trade history starts empty
+    onSwingThread(() -> navigateTo(ViewNames.TRADE_HISTORY));
+    waitUntilEnabled(button(card(ViewNames.TRADE_HISTORY), "Apply"));
+    assertTrue(hasLabel(card(ViewNames.TRADE_HISTORY), "No trades yet."));
+
+    // Buy 2 AAPL on the trade ticket
+    onSwingThread(() -> navigateTo(ViewNames.TRADE_TICKET));
+    List<JTextField> ticketFields = textFields(card(ViewNames.TRADE_TICKET));
+    onSwingThread(() -> {
+      ticketFields.get(0).setText("AAPL");
+      ticketFields.get(1).setText("2");
+      button(card(ViewNames.TRADE_TICKET), "Buy").doClick();
+    });
+    waitForLabelStartingWith(card(ViewNames.TRADE_TICKET), "Bought 2 AAPL");
+
+    // Opening Trade history again shows the trade
+    onSwingThread(() -> navigateTo(ViewNames.TRADE_HISTORY));
+    JTable table = all(card(ViewNames.TRADE_HISTORY), JTable.class).get(0);
+    waitForRows(table, 1);
+    assertEquals("AAPL", table.getValueAt(0, 1));
+    assertEquals(2L, table.getValueAt(0, 2));
+  }
+
   // ---- Helpers ----
 
   private void navigateTo(String viewName) {
@@ -223,6 +263,19 @@ class AppBuilderTest {
     }
     flushSwingThread();
     assertTrue(button.isEnabled());
+  }
+
+  /** Waits for a background load to fill a table. */
+  private static void waitForRows(JTable table, int rows) throws Exception {
+    long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(20);
+    while (System.nanoTime() < deadline) {
+      flushSwingThread();
+      if (table.getRowCount() == rows) {
+        return;
+      }
+      Thread.sleep(20);
+    }
+    assertEquals(rows, table.getRowCount());
   }
 
   private static boolean hasLabel(Component root, String text) {

@@ -32,6 +32,7 @@ public class Main {
                   .addSignupUseCase()
                   .addLoginUseCase()
                   .addBuyUseCase()
+                  .addTradeHistoryUseCase()
                   .addLogoutUseCase()
                   .build();
           app.setVisible(true);

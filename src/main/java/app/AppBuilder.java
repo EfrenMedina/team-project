@@ -21,6 +21,9 @@ import interfaceadapter.navigation.NavigationController;
 import interfaceadapter.signup.SignupController;
 import interfaceadapter.signup.SignupPresenter;
 import interfaceadapter.signup.SignupViewModel;
+import interfaceadapter.tradehistory.TradeHistoryController;
+import interfaceadapter.tradehistory.TradeHistoryPresenter;
+import interfaceadapter.tradehistory.TradeHistoryViewModel;
 import java.awt.CardLayout;
 import java.awt.Dimension;
 import java.time.Clock;
@@ -35,6 +38,7 @@ import usecase.logout.LogoutInteractor;
 import usecase.shared.PasswordHasher;
 import usecase.shared.StockDataGateway;
 import usecase.signup.SignupInteractor;
+import usecase.tradehistory.TradeHistoryInteractor;
 import view.DashboardView;
 import view.LoginView;
 import view.NavLink;
@@ -43,6 +47,7 @@ import view.ShellView;
 import view.SidebarItem;
 import view.TabBar;
 import view.Theme;
+import view.TradeHistoryView;
 import view.TradeTicketView;
 import view.ViewManager;
 
@@ -110,6 +115,13 @@ public class AppBuilder {
 
   private TradeTicketView tradeTicketView;
 
+  // ---- Trade history (US-08) ----
+
+  /** The Trade history screen's state. Trades are read from {@link #userDataAccess}. */
+  private final TradeHistoryViewModel tradeHistoryViewModel = new TradeHistoryViewModel();
+
+  private TradeHistoryView tradeHistoryView;
+
   /**
    * Starts an empty app.
    *
@@ -174,7 +186,9 @@ public class AppBuilder {
   public AppBuilder addLogoutUseCase() {
     // Add each new view model that holds user data to this list.
     List<ClearedOnLogout> screensToClear =
-        List.of(loggedInViewModel, loginViewModel, signupViewModel, buyViewModel);
+        List.of(
+            loggedInViewModel, loginViewModel, signupViewModel, buyViewModel,
+            tradeHistoryViewModel);
     LogoutPresenter presenter = new LogoutPresenter(screensToClear, viewManagerModel);
     logoutController = new LogoutController(new LogoutInteractor(sessionHolder, presenter));
     return this;
@@ -300,18 +314,34 @@ public class AppBuilder {
 
   // ---- 08 Trade history (US-08) ----
 
-  /** Adds the trade history screen. */
+  /** Adds the trade history screen. Each time it's opened it loads the trades again. */
   public AppBuilder addTradeHistoryView() {
-    return addScreen(
-        ViewNames.TRADE_HISTORY,
-        SidebarItem.HISTORY,
-        new PlaceholderView(
-            "Trade history",
-            null,
-            "US-08",
-            "08-trade-history.svg",
-            navigation,
-            List.of(new NavLink("Click a trade", ViewNames.STOCK_DETAIL))));
+    tradeHistoryView = new TradeHistoryView(tradeHistoryViewModel);
+    viewManagerModel.addPropertyChangeListener(event -> {
+      if (ViewNames.TRADE_HISTORY.equals(viewManagerModel.getState())) {
+        tradeHistoryView.open();
+      }
+    });
+    return addScreen(ViewNames.TRADE_HISTORY, SidebarItem.HISTORY, tradeHistoryView);
+  }
+
+  /**
+   * Connects the Trade history screen to the trade history use case. It reads the trades the
+   * buy use case saved, from the same store. Call after {@link #addTradeHistoryView()}.
+   *
+   * @return this builder
+   * @throws IllegalStateException if the trade history screen hasn't been added
+   */
+  public AppBuilder addTradeHistoryUseCase() {
+    if (tradeHistoryView == null) {
+      throw new IllegalStateException(
+          "Call addTradeHistoryView() before addTradeHistoryUseCase()");
+    }
+    TradeHistoryPresenter presenter = new TradeHistoryPresenter(tradeHistoryViewModel);
+    TradeHistoryInteractor interactor =
+        new TradeHistoryInteractor(userDataAccess, presenter, sessionHolder);
+    tradeHistoryView.setController(new TradeHistoryController(interactor, presenter));
+    return this;
   }
 
   // ---- 09 Account statement (US-11) ----

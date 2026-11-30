@@ -5,6 +5,7 @@ import entity.JournalEntry;
 import entity.Order;
 import entity.Trade;
 import entity.User;
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -16,6 +17,8 @@ import usecase.buy.BuyDataAccessInterface;
 import usecase.buy.DuplicateOrderException;
 import usecase.login.LoginUserDataAccessInterface;
 import usecase.signup.SignupUserDataAccessInterface;
+import usecase.tradehistory.TradeHistoryDataAccessInterface;
+import usecase.tradehistory.TradeHistoryFilter;
 
 /**
  * Keeps users, their accounts, their journal entries, their orders and their trades in
@@ -32,7 +35,7 @@ import usecase.signup.SignupUserDataAccessInterface;
  */
 public class InMemoryUserDataAccessObject
     implements SignupUserDataAccessInterface, LoginUserDataAccessInterface,
-        BuyDataAccessInterface {
+    BuyDataAccessInterface, TradeHistoryDataAccessInterface {
 
   /** Every saved user, keyed by lowercase username. */
   private final Map<String, User> usersByUsername = new HashMap<>();
@@ -184,6 +187,44 @@ public class InMemoryUserDataAccessObject
       throw new DuplicateOrderException(order.getId());
     }
     ordersById.put(order.getId(), order);
+  }
+
+  /**
+   * Finds an account's trades that match the filter. A trade belongs to the account named by
+   * its buyer id, which is what {@link #executeTrade} saves.
+   *
+   * @param filter the account, and the optional ticker and date limits
+   * @return a copy of the matching trades, oldest first; an empty list if there are none
+   */
+  @Override
+  public synchronized List<Trade> findTrades(TradeHistoryFilter filter) {
+    Objects.requireNonNull(filter, "filter");
+    List<Trade> found = new ArrayList<>();
+    for (Trade trade : trades) {
+      if (matches(trade, filter)) {
+        found.add(trade);
+      }
+    }
+    return found;
+  }
+
+  /**
+   * Checks one trade against a filter. A trade with no time is left out whenever a date limit
+   * is set, because it can't be placed in the range.
+   */
+  private static boolean matches(Trade trade, TradeHistoryFilter filter) {
+    if (!trade.buyerId().equals(filter.accountId())) {
+      return false;
+    }
+    if (filter.ticker() != null && !trade.ticker().equals(filter.ticker())) {
+      return false;
+    }
+    Instant soldAt = trade.soldAt();
+    if (filter.from() != null && (soldAt == null || soldAt.isBefore(filter.from()))) {
+      return false;
+    }
+    return filter.toExclusive() == null
+        || (soldAt != null && soldAt.isBefore(filter.toExclusive()));
   }
 
   /**
