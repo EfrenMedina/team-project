@@ -44,6 +44,7 @@ public class Main {
               .addBuyUseCase()
               .addSellUseCase()
               .addTradeHistoryUseCase()
+              .addPortfolioUseCase()
               .addLogoutUseCase()
               .build();
       app.setVisible(true);

@@ -11,16 +11,18 @@ import java.util.Objects;
 import java.util.Optional;
 import usecase.buy.BuyDataAccessInterface;
 import usecase.buy.DuplicateOrderException;
+import usecase.portfolio.PortfolioDataAccessInterface;
 import usecase.sell.SellDataAccessInterface;
 import usecase.tradehistory.TradeHistoryDataAccessInterface;
 import usecase.tradehistory.TradeHistoryFilter;
 
 /**
- * Keeps orders, trades, positions and journal entries in SQLite, for buying, selling and the
- * trade history.
+ * Keeps orders, trades, positions and journal entries in SQLite, for buying, selling, the
+ * trade history and the portfolio.
  */
 public class SqliteTradingDataAccessObject
-    implements BuyDataAccessInterface, SellDataAccessInterface, TradeHistoryDataAccessInterface {
+    implements BuyDataAccessInterface, SellDataAccessInterface, TradeHistoryDataAccessInterface,
+    PortfolioDataAccessInterface {
 
   private final SqliteDatabase database;
   private final AccountsTable accounts = new AccountsTable();

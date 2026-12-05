@@ -66,6 +66,22 @@ class PositionTest {
   }
 
   @Test
+  void buyTenAt100_buyTenAt120_sellFive_costBase1650_averageCost110() {
+    // Inputs: the SCRUM-38 example, step by step
+    Position pos = new Position("AAPL", 10, Money.of("1000.00"));
+    pos.addShares(10, Money.of("1200.00"));
+
+    // Action
+    Money costRemoved = pos.removeShares(5);
+
+    // Assertion
+    assertEquals(15L, pos.getQuantity());
+    assertEquals(Money.of("550.00"), costRemoved);
+    assertEquals(Money.of("1650.00"), pos.getTotalCost());
+    assertEquals(Money.of("110.00"), pos.getAverageCost());
+  }
+
+  @Test
   void removeShares_all_leavesEmptyPositionWithNoCost() {
     // Inputs
     Position pos = new Position("AAPL", 10, Money.of("1000.00"));
