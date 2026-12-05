@@ -139,7 +139,17 @@ public final class JournalEntryFactory {
       lines.add(new LedgerLine(
           LedgerAccount.CASH, EntrySide.CREDIT, commission.subtract(proceeds)));
     }
-    String description = "Sell " + trade.quantity() + " " + trade.ticker();
-    return new JournalEntry(entryId, trade.accountId(), description, postedAt, lines);
+    return new JournalEntry(entryId, trade.accountId(), sellDescription(trade), postedAt, lines);
+  }
+
+  /**
+   * Returns the description {@link #forSell} gives a sale's entry, for example "Sell 5 AAPL".
+   * The realized gains report uses it, with the time, to find the entry of each sale.
+   *
+   * @param trade the sale
+   * @return the description of its journal entry
+   */
+  public static String sellDescription(Trade trade) {
+    return "Sell " + trade.quantity() + " " + trade.ticker();
   }
 }

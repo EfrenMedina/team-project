@@ -8,10 +8,11 @@ import static org.junit.jupiter.api.Assertions.fail;
 
 import dataaccess.FakeStockDataGateway;
 import dataaccess.InMemoryStockDataGateway;
-import dataaccess.RealStockDataGateway;
 import interfaceadapter.ViewNames;
 import java.awt.Component;
 import java.awt.Container;
+import java.awt.Rectangle;
+import java.awt.event.MouseEvent;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayDeque;
@@ -84,8 +85,11 @@ class AppBuilderTest {
 
     // The trade ticket opens from a loaded stock's Buy button, which stays off until a stock
     // loads; searchThenClickResult_opensStockDetail_andBuyOpensTheTicket covers that path.
+    // Stock detail opens from a search result or a portfolio holding, which aren't buttons;
+    // that test and signUpThenBuy_thenOpenPortfolio_showsTheHoldingAndCash cover those.
     Set<String> expected = new HashSet<>(ALL_SCREENS);
     expected.remove(ViewNames.TRADE_TICKET);
+    expected.remove(ViewNames.STOCK_DETAIL);
     assertEquals(expected, reached);
   }
 
@@ -226,6 +230,55 @@ class AppBuilderTest {
   }
 
   @Test
+  void signUpThenBuy_thenOpenPortfolio_showsTheHoldingAndCash() throws Exception {
+    builder.showFirstScreen();
+
+    // Sign up, which logs the new user in with $100,000.00
+    List<JTextField> usernames = textFields(card(ViewNames.LOGIN));
+    List<JPasswordField> passwords = all(card(ViewNames.LOGIN), JPasswordField.class);
+    onSwingThread(() -> {
+      usernames.get(1).setText("dana");
+      passwords.get(1).setText(PASSWORD);
+      passwords.get(2).setText(PASSWORD);
+      button(card(ViewNames.LOGIN), "Create account").doClick();
+    });
+    waitForScreen(ViewNames.DASHBOARD);
+
+    // The portfolio starts with cash only
+    onSwingThread(() -> navigateTo(ViewNames.PORTFOLIO));
+    waitForLabel(card(ViewNames.PORTFOLIO), "$100,000.00");
+    assertTrue(hasLabel(card(ViewNames.PORTFOLIO), "You don't own any stocks yet."));
+
+    // Buy 3 AAPL on the trade ticket
+    onSwingThread(() -> navigateTo(ViewNames.TRADE_TICKET));
+    List<JTextField> ticketFields = textFields(card(ViewNames.TRADE_TICKET));
+    onSwingThread(() -> {
+      ticketFields.get(0).setText("AAPL");
+      ticketFields.get(1).setText("3");
+      button(card(ViewNames.TRADE_TICKET), "Buy").doClick();
+    });
+    waitForLabelStartingWith(card(ViewNames.TRADE_TICKET), "Bought 3 AAPL");
+
+    // Opening the portfolio again shows the holding and a Total row
+    onSwingThread(() -> navigateTo(ViewNames.PORTFOLIO));
+    JTable table = all(card(ViewNames.PORTFOLIO), JTable.class).get(0);
+    waitForRows(table, 2);
+    assertEquals("AAPL", table.getValueAt(0, 0));
+    assertEquals(3L, table.getValueAt(0, 1));
+    assertEquals("Total", table.getValueAt(1, 0));
+    waitForLabel(card(ViewNames.PORTFOLIO), "1 holding");
+    // Bought today at today's price, so nothing was made or lost today
+    waitForLabel(card(ViewNames.PORTFOLIO), "$0.00 (0.00%) Today");
+
+    // Clicking the holding opens its Stock detail
+    Rectangle cell = table.getCellRect(0, 0, true);
+    onSwingThread(() -> table.dispatchEvent(new MouseEvent(table, MouseEvent.MOUSE_CLICKED,
+        System.currentTimeMillis(), 0, cell.x + 1, cell.y + 1, 1, false)));
+    assertEquals(ViewNames.STOCK_DETAIL, builder.getViewManagerModel().getState());
+    waitForLabelStartingWith(card(ViewNames.STOCK_DETAIL), "Apple");
+  }
+
+  @Test
   void signUpBuyThenSell_throughTheTradeTicket_showsTheSaleAndBothTrades() throws Exception {
     builder.showFirstScreen();
 
@@ -273,6 +326,47 @@ class AppBuilderTest {
     onSwingThread(() -> navigateTo(ViewNames.TRADE_HISTORY));
     JTable table = all(card(ViewNames.TRADE_HISTORY), JTable.class).get(0);
     waitForRows(table, 2);
+  }
+
+  @Test
+  void signUpBuyThenSell_thenOpenRealizedGains_showsTheSale() throws Exception {
+    builder.showFirstScreen();
+    signUp("gina");
+
+    // Nothing sold yet
+    onSwingThread(() -> navigateTo(ViewNames.REALIZED_GAINS));
+    waitForLabel(card(ViewNames.REALIZED_GAINS), "0 sales");
+    assertTrue(hasLabel(card(ViewNames.REALIZED_GAINS), "You haven't sold any shares yet."));
+
+    // Buy 5 AAPL, then sell 2
+    onSwingThread(() -> navigateTo(ViewNames.TRADE_TICKET));
+    Component ticket = card(ViewNames.TRADE_TICKET);
+    List<JTextField> ticketFields = textFields(ticket);
+    onSwingThread(() -> {
+      ticketFields.get(0).setText("AAPL");
+      ticketFields.get(1).setText("5");
+      button(ticket, "Buy").doClick();
+    });
+    waitForLabelStartingWith(ticket, "Bought 5 AAPL");
+    onSwingThread(() -> {
+      toggle(ticket, "Sell").doClick();
+      ticketFields.get(1).setText("2");
+      button(ticket, "Sell").doClick();
+    });
+    waitForLabelStartingWith(ticket, "Sold 2 AAPL");
+
+    // The report lists the sale and a Total row
+    onSwingThread(() -> navigateTo(ViewNames.REALIZED_GAINS));
+    JTable table = all(card(ViewNames.REALIZED_GAINS), JTable.class).get(0);
+    waitForRows(table, 2);
+    assertEquals("AAPL", table.getValueAt(0, 1));
+    assertEquals(2L, table.getValueAt(0, 2));
+    assertEquals("Total", table.getValueAt(1, 0));
+    waitForLabel(card(ViewNames.REALIZED_GAINS), "1 sale");
+
+    // Logging out clears it
+    onSwingThread(() -> button(card(ViewNames.REALIZED_GAINS), "Log out").doClick());
+    assertEquals(0, table.getRowCount());
   }
 
   @Test
@@ -442,6 +536,8 @@ class AppBuilderTest {
         .addBuyUseCase()
         .addSellUseCase()
         .addTradeHistoryUseCase()
+        .addPortfolioUseCase()
+        .addRealizedGainsUseCase()
         .addLogoutUseCase();
   }
 

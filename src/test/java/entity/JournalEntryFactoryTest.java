@@ -285,4 +285,15 @@ class JournalEntryFactoryTest {
     assertThrows(IllegalArgumentException.class, () -> JournalEntryFactory.forSell(
         "entry-2", NOW, trade, Money.of("750.00"), Money.of("-1.00")));
   }
+
+  @Test
+  void sellDescription_matchesTheSellEntrysDescription() {
+    Trade sale = new Trade("AAPL", OrderSide.SELL, 5, Money.of("170.00"), NOW, "acc-1", "t-9");
+
+    JournalEntry entry =
+        JournalEntryFactory.forSell("e-9", NOW, sale, Money.of("750.00"), Money.ZERO);
+
+    assertEquals("Sell 5 AAPL", JournalEntryFactory.sellDescription(sale));
+    assertEquals(entry.description(), JournalEntryFactory.sellDescription(sale));
+  }
 }
