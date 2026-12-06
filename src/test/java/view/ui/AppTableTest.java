@@ -60,10 +60,10 @@ class AppTableTest {
   @Test
   void render_zeroAfterColouredRows_usesNormalTextColour() {
     AppTable table = signedTable(
-      Formatters.signedMoney(20_000),
-      Formatters.signedMoney(0),
-      Formatters.signedMoney(-5_000),
-      Formatters.signedMoney(0));
+        Formatters.signedMoney(20_000),
+        Formatters.signedMoney(0),
+        Formatters.signedMoney(-5_000),
+        Formatters.signedMoney(0));
     assertEquals(Theme.GAIN, cell(table, 0).getForeground());
     assertEquals(table.getForeground(), cell(table, 1).getForeground());
     assertEquals(Theme.LOSS, cell(table, 2).getForeground());

@@ -36,7 +36,7 @@ public class DemoScreen {
       form.add(new LabeledField("Quantity", 6));
       JPanel buttonBox = new JPanel(new BorderLayout(0, Theme.SPACE_S));
       buttonBox.setBorder(BorderFactory.createEmptyBorder(
-        Theme.SPACE_S, 0, Theme.SPACE_S, 0));
+          Theme.SPACE_S, 0, Theme.SPACE_S, 0));
       buttonBox.add(new JLabel(" "), BorderLayout.NORTH);
       buttonBox.add(new PrimaryButton("Buy"), BorderLayout.CENTER);
       form.add(buttonBox);
@@ -47,7 +47,7 @@ public class DemoScreen {
       table.addRow("AAPL", 10, Formatters.money(231_400),
           Formatters.signedMoney(20_000), Formatters.percent(0.0125));
       table.addRow("GOOGL", 3, Formatters.money(52_500),
-        Formatters.signedMoney(0), Formatters.percent(0));
+          Formatters.signedMoney(0), Formatters.percent(0));
       table.addRow("MSFT", 5, Formatters.money(210_050),
           Formatters.signedMoney(-5_000), Formatters.percent(-0.005));
 

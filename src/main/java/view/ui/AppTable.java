@@ -52,7 +52,7 @@ public class AppTable extends JTable {
       public Component getTableCellRendererComponent(JTable table, Object value,
                    boolean isSelected, boolean hasFocus, int row, int column) {
         Component c = super.getTableCellRendererComponent(
-          table, value, isSelected, hasFocus, row, column);
+            table, value, isSelected, hasFocus, row, column);
         String text = String.valueOf(value);
         if (!isSelected) {
           if (text.startsWith("+")) {
@@ -71,6 +71,7 @@ public class AppTable extends JTable {
       getColumnModel().getColumn(col).setCellRenderer(renderer);
     }
   }
+
   /**
    * Adds a row to the table.
    *
@@ -79,6 +80,7 @@ public class AppTable extends JTable {
   public void addRow(Object... cells) {
     model.addRow(cells);
   }
+
   /** Removes every row from the table. */
   public void clearRows() {
     model.setRowCount(0);

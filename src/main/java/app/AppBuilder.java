@@ -1,6 +1,16 @@
 package app;
 
-import dataaccess.*;
+import dataaccess.DatabaseException;
+import dataaccess.FakeStockDataGateway;
+import dataaccess.InMemorySessionHolder;
+import dataaccess.InMemoryStockDataGateway;
+import dataaccess.InMemoryUserDataAccessObject;
+import dataaccess.Pbkdf2PasswordHasher;
+import dataaccess.RealStockDataGateway;
+import dataaccess.SqliteDatabase;
+import dataaccess.SqliteTradingDataAccessObject;
+import dataaccess.SqliteUserDataAccessObject;
+import dataaccess.SqliteWatchlistDataAccessObject;
 import entity.CommissionPolicy;
 import entity.FlatFeeCommission;
 import entity.UuidIdGenerator;
@@ -749,7 +759,7 @@ public class AppBuilder {
   }
 
   StockDataGateway getStockData() {
-    if (cache == null){
+    if (cache == null) {
       return stockData;
     }
     return cache;
