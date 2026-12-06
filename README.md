@@ -8,7 +8,7 @@ dollar accounted for.
 A Java 17 desktop app (Swing with FlatLaf, SQLite, Maven) built with Clean Architecture for CSC207,
 Fall 2026, by Efren Medina Arias, Ian Shi, Andrei Mazin and Abdulhadi Alnowailaty.
 
-![Login screen](docs/screenshots/01-login.png)
+![Portfolio screen: four holdings with their prices, today's change and profit or loss, and the account's total value and cash](docs/screenshots/07-portfolio.png)
 
 ## Run the app
 
