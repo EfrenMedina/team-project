@@ -193,8 +193,8 @@ public class AppBuilder {
   // ---- Stock detail (US-04) ----
 
   /**
-   * Runs the Stock detail screen's use case calls off the Swing event thread. One daemon thread,
-   * so requests run in order and it never keeps the app open.
+   * Runs the Stock detail and Dashboard screens' use case calls off the Swing event thread. One
+   * daemon thread shared by both, so requests run in order and it never keeps the app open.
    */
   private final ExecutorService useCaseExecutor =
       Executors.newSingleThreadExecutor(
@@ -460,7 +460,7 @@ public class AppBuilder {
    * with the ticker filled in.
    */
   public AppBuilder addStockDetailView() {
-    stockDetailView = new StockDetailView(viewStockViewModel, Runnable::run);
+    stockDetailView = new StockDetailView(viewStockViewModel, useCaseExecutor);
     stockDetailView.setTradeTicketOpener(
         (ticker, action) -> {
           if (tradeTicketView != null) {

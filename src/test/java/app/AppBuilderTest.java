@@ -123,6 +123,35 @@ class AppBuilderTest {
   }
 
   @Test
+  void openingAStock_loadsItOffTheSwingThread() throws Exception {
+    // Inputs: a search result for AAPL
+    onSwingThread(() -> navigateTo(ViewNames.SEARCH));
+    JTextField query = textFields(card(ViewNames.SEARCH)).get(0);
+    onSwingThread(() -> {
+      query.setText("AAPL");
+      query.postActionEvent();
+    });
+    AbstractButton result = all(card(ViewNames.SEARCH), AbstractButton.class).stream()
+        .filter(b -> b.getAccessibleContext().getAccessibleName() != null
+            && b.getAccessibleContext().getAccessibleName().startsWith("AAPL,"))
+        .findFirst()
+        .orElseThrow();
+
+    // Action: click it, and look at the screen before the Swing thread does anything else
+    boolean[] loadedDuringClick = new boolean[1];
+    onSwingThread(() -> {
+      result.doClick();
+      loadedDuringClick[0] = all(card(ViewNames.STOCK_DETAIL), JLabel.class).stream()
+          .anyMatch(l -> l.getText().startsWith("Apple"));
+    });
+
+    // Assertion: the stock wasn't loaded during the click, so the window never waited for it,
+    // but it does load
+    assertFalse(loadedDuringClick[0]);
+    waitForLabelStartingWith(card(ViewNames.STOCK_DETAIL), "Apple");
+  }
+
+  @Test
   void signUpLogOutLogIn_throughTheScreens_showsDashboardWithUsername() throws Exception {
     builder.showFirstScreen();
 
