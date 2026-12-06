@@ -2,16 +2,15 @@
 
 [![CI](https://github.com/EfrenMedina/team-project/actions/workflows/ci.yml/badge.svg)](https://github.com/EfrenMedina/team-project/actions/workflows/ci.yml)
 
-A desktop app for practising stock trading with simulated money. You sign up with $100,000.00,
-look up real stocks, buy and sell shares, and track your portfolio and profit or loss. Every
-movement of cash is recorded in a double-entry ledger, so every balance can be explained.
+Practise investing in real stocks with $100,000 of pretend money. No risk, real prices, every
+dollar accounted for.
 
-Built in Java 17 with Swing (FlatLaf), SQLite and Maven, following Clean Architecture. CSC207 team
-project.
+A Java 17 desktop app (Swing with FlatLaf, SQLite, Maven) built with Clean Architecture for CSC207,
+Fall 2026, by Efren Medina Arias, Ian Shi, Andrei Mazin and Abdulhadi Alnowailaty.
 
 ![Login screen](docs/screenshots/01-login.png)
 
-## Quick start
+## Run the app
 
 You need JDK 17 and Maven 3.9 or newer.
 
@@ -23,75 +22,120 @@ git clone https://github.com/EfrenMedina/team-project.git
 cd team-project
 ```
 
+### With live prices (real data)
+
+1. Get two free API keys: [Finnhub](https://finnhub.io/register) and
+   [Twelve Data](https://twelvedata.com/pricing).
+2. Copy the example config. `config.properties` is git-ignored, so your keys are never committed.
+
+   ```bash
+   cp config.example.properties config.properties
+   ```
+
+3. Edit `config.properties`:
+
+   ```properties
+   data.mode=real
+   finnhub.api.key=YOUR_FINNHUB_KEY
+   twelvedata.api.key=YOUR_TWELVE_DATA_KEY
+   ```
+
+4. Start the app, then click **Sign up**:
+
+   ```bash
+   mvn compile exec:java
+   ```
+
+Your account, trades and watchlist are saved in `data/papertrade.db`, so they are still there next
+time. Delete that file to start over. Without both keys, real mode falls back to recorded prices
+and says so when it starts.
+
+### Without keys (recorded data)
+
 ```bash
 mvn compile exec:java
 ```
 
-The app opens on the login screen. Click **Sign up**, pick a username and password, and you're in.
-It starts in fake data mode, so it needs no API keys and no setup.
+This is the default (`data.mode=fake`): recorded prices for AAPL, MSFT, GOOGL, AMZN and NVDA, and
+accounts kept in memory until the app closes. The window title says "(fake data)".
 
-In IntelliJ, run `app.Main` instead. To build and run every test and check:
+In IntelliJ, run `app.Main` instead. `-Ddata.mode=real` or `-Ddata.mode=fake` on the command line
+overrides the file, and the `FINNHUB_API_KEY` and `TWELVEDATA_API_KEY` environment variables
+override its keys.
 
-```bash
-mvn clean verify
-```
+## User stories
 
-## Features
-
-| User story | Feature | Owner | Status |
-|---|---|---|---|
-| US-01 | Sign up | Efren Medina Arias | Done |
-| US-02 | Log in and log out | Efren Medina Arias | Done |
-| US-03 | Search stocks | Lifeable | In review |
-| US-04 | Stock details and chart | Andrei Mazin | Screen built, not yet in the app window |
-| US-05 | Buy shares, with no double-buys | Efren Medina Arias | Done |
-| US-06 | Sell shares | Abdulhadi Alnowailaty | To do |
-| US-07 | Portfolio and profit/loss | Abdulhadi Alnowailaty | To do |
-| US-08 | Trade history | Abdulhadi Alnowailaty | Done |
-| US-09 | Watchlist | Lifeable | To do |
-| US-12 | Realized gains report | Abdulhadi Alnowailaty | To do |
-
-Screens that aren't built yet show a placeholder that names their user story and wireframe.
-Planning and tickets are on the team's Jira board (project `SCRUM`).
-
-**Dropped from scope:** limit orders (US-10), the account statement (US-11), stop-loss orders
-(US-13), the performance chart (US-14), price refresh every 60 seconds, offline demo mode and the
-randomized money tests. Their user story numbers are not reused.
-
-| Dashboard | Buy | Trade history |
+| | User story | Owner |
 |---|---|---|
-| ![Dashboard](docs/screenshots/02-dashboard.png) | ![Order filled](docs/screenshots/05-buy.png) | ![Trade history](docs/screenshots/08-trade-history.png) |
+| US-01 | As a new user, I want to sign up with a username and password so that I can start practising with $100,000 of pretend money. | Efren |
+| US-02 | As a returning user, I want to log in and out so that I come back to my own account and money. | Efren |
+| US-03 | As an investor, I want to search for a company by its name or ticker so that I can find the stock I am looking for. | Ian |
+| US-04 | As an investor, I want to see a stock's current price, a price chart and key facts so that I can decide whether to buy it. | Andrei |
+| US-05 | As a trader, I want to buy shares at today's price so that I can build a portfolio without ever buying twice by clicking twice. | Efren |
+| US-06 | As a trader, I want to sell shares I own so that I get the cash back. | Abdulhadi |
+| US-07 | As a trader, I want to see what I own and whether each holding is up or down so that I know how my investments are doing. | Abdulhadi |
+| US-08 | As a trader, I want to see every buy and sell I have made so that I can look back on my decisions. | Abdulhadi |
+| US-09 | As an investor, I want to keep a watchlist of stocks I don't own yet so that I can follow their prices before buying. | Ian |
+| US-12 | As a trader, I want to see how much I actually made or lost on the shares I sold so that I know my real results. | Abdulhadi |
+| US-15 | As a trader, I want to see real, current market prices, with a backup source if one is down, so that practising feels like the real market. | Andrei |
 
-The Stock detail screen, shown on its own because it isn't in the app window yet:
+Each owner also built shared pieces: Efren the SQLite database, the money ledger and CI; Ian the
+core entities, the app shell, the price cache and commission; Andrei the API spike, fake data mode
+and the architecture tests; Abdulhadi the shared UI kit. Work was planned as tickets on our Jira
+board (project `SCRUM`).
 
-![Stock detail screen showing Apple's price, 1M chart and key stats](docs/screenshots/04-stock-detail.png)
+| Dashboard | Buy | Stock detail |
+|---|---|---|
+| ![Dashboard](docs/screenshots/02-dashboard.png) | ![Order filled](docs/screenshots/05-buy.png) | ![Stock detail](docs/screenshots/04-stock-detail.png) |
+
+## How it works
+
+**Clean Architecture.** Four layers, and dependencies only point inward:
+
+| Layer | Package | Contains |
+|---|---|---|
+| Entities | `entity/` | `User`, `Account`, `Order`, `Trade`, `Money`, `JournalEntry`, the ledger |
+| Use cases | `usecase/` | Interactors, input and output boundaries, data access interfaces, `StockDataGateway` |
+| Interface adapters | `interfaceadapter/` | Controllers, presenters, states, view models |
+| Frameworks and drivers | `view/`, `dataaccess/`, `app/` | Swing screens, SQLite DAOs, the API clients, `AppBuilder` |
+
+[`ArchitectureTest`](src/test/java/architecture/ArchitectureTest.java) fails the build if a rule
+breaks: `entity` uses only Java; `usecase` uses only `entity` and Java; neither touches Swing, SQL,
+HTTP, JSON or files; and `view` never uses `dataaccess`.
+
+**Market data.** Use cases ask the `StockDataGateway` interface, so they never know where prices
+come from. `RealStockDataGateway` uses [Finnhub](https://finnhub.io/docs/api) for quotes, search
+and company profiles, and [Twelve Data](https://twelvedata.com/docs) for daily price history and as
+a backup when Finnhub fails. `InMemoryStockDataGateway` wraps it and keeps quotes for 60 seconds
+and history for a day, to stay within the free plans (60 and 8 requests a minute).
+`FakeStockDataGateway` serves recorded data. More in [`docs/stock-data.md`](docs/stock-data.md).
+
+**Money.** Amounts are integer cents. Cash is never stored as a number: every movement is a
+balanced journal entry, and balances are worked out from the ledger
+([`docs/ledger.md`](docs/ledger.md)). Each trade pays a $4.95 commission (`FlatFeeCommission`).
+
+**Persistence.** In real mode everything is saved in SQLite: users, accounts, orders, trades,
+positions, journal entries and watchlists. A trade's order, trade, position and journal entry are
+saved in one transaction, so either all of them are saved or none is. The tables are in
+[`schema.sql`](src/main/resources/schema.sql).
 
 ## Accessibility
 
-Every screen can be used without a mouse, and no information is shown by colour alone: gains
-and losses always have a + or − sign, and errors are written out. All text is at least 13 pt
-and every text colour has at least 4.5:1 contrast with its background.
-[`AccessibilityTest`](src/test/java/app/AccessibilityTest.java) checks the text sizes, contrast
-and control names on every screen.
-
-### Keyboard
+Every screen works without a mouse, all text is at least 13 pt with at least 4.5:1 contrast, and
+gains and losses always have a + or − sign as well as a colour.
+[`AccessibilityTest`](src/test/java/app/AccessibilityTest.java) checks text sizes, contrast and
+control names on every screen.
 
 | Keys | What they do |
 |---|---|
-| Tab, Shift+Tab | Move between controls. A screen opens on its own first control, then the sidebar comes after its last one |
-| Enter | Log in, sign up, search, buy or sell, apply the Trade history filters, open the selected holding in Portfolio |
-| Arrow keys | Switch between Buy and Sell, change the chart range, move between table rows |
-| Delete or Backspace | Remove the selected stock from the watchlist |
-| Shift+F10, or the menu key | Open the selected watchlist stock's menu |
-| Esc | Close a menu or message |
-| Ctrl+1 to Ctrl+5 (⌘ on a Mac) | Open Dashboard, Search, Portfolio, History, Realized gains |
-| Ctrl+T (⌘T on a Mac) | Open a new, empty trade ticket on the Buy side |
+| Tab, Shift+Tab | Move between controls; a screen opens on its own first control |
+| Enter | Log in, sign up, search, buy or sell, apply filters, open the selected holding |
+| Arrow keys | Switch Buy and Sell, change the chart range, move between table rows |
+| Delete, or Shift+F10 for the menu | Remove the selected watchlist stock |
+| Ctrl+1 to Ctrl+5 (⌘ on a Mac) | Dashboard, Search, Portfolio, History, Realized gains |
+| Ctrl+T (⌘T on a Mac) | A new, empty trade ticket |
 
-### Checklist
-
-✅ done, — doesn't apply to the screen.
-
-| Screen | Usable without a mouse | Sensible Tab order | Enter submits | Every control named | Text 13 pt or more | Not colour alone |
+| Screen | No mouse needed | Tab order | Enter submits | Controls named | 13 pt or more | Not colour alone |
 |---|---|---|---|---|---|---|
 | Login and sign up | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
 | Dashboard | ✅ | ✅ | — | ✅ | ✅ | ✅ |
@@ -102,147 +146,30 @@ and control names on every screen.
 | Trade history | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
 | Realized gains | ✅ | ✅ | — | ✅ | ✅ | ✅ |
 
-The names are checked by `AccessibilityTest`; the app hasn't been tried with a screen reader.
+— means the screen has no form to submit.
 
-## Fake and real data
-
-`data.mode` picks where the app keeps its data:
-
-| Mode | Users and trades | Stock prices |
-|---|---|---|
-| `fake` (default) | In memory, gone when the app closes | Recorded data for AAPL, MSFT, GOOGL, AMZN and NVDA |
-| `real` | SQLite, in `data/papertrade.db` | Live, from Finnhub and Twelve Data |
-
-The window title says "(fake data)" in fake mode.
-
-To use real mode, copy [`config.example.properties`](config.example.properties) to
-`config.properties` in the project root and fill it in. `config.properties` is git-ignored, so your
-keys are never committed. Free keys come from [finnhub.io](https://finnhub.io/register) and
-[twelvedata.com](https://twelvedata.com/pricing).
-
-```properties
-data.mode=real
-finnhub.api.key=YOUR_KEY
-twelvedata.api.key=YOUR_KEY
-```
-
-The `FINNHUB_API_KEY` and `TWELVEDATA_API_KEY` environment variables override the keys in the file.
-Real mode needs both keys; without them it uses the recorded stock data and says so when it starts.
-
-To switch for one run without editing the file, pass `-Ddata.mode=real` or `-Ddata.mode=fake`. The
-command line wins over the file:
+## Development
 
 ```bash
-mvn compile exec:java -Ddata.mode=real
+mvn clean verify
 ```
 
-The database is created on the first real-mode run from
-[`src/main/resources/schema.sql`](src/main/resources/schema.sql). Delete `data/papertrade.db` to
-start again. If the app says the database "was made by a different version of the app", the tables
-changed since it was created: delete the file. After changing an existing table yourself, raise
-`SqliteDatabase.SCHEMA_VERSION` so old files are refused with that message.
+This runs every test, the architecture rules, Checkstyle (Google style, no warnings) and JaCoCo,
+which fails the build if any line of the entities or use cases isn't covered. CI runs the same
+command on every pull request. Reports: `target/site/jacoco/index.html` and
+`target/checkstyle-result.xml`.
 
-## APIs
+- **Workflow:** every change is a Jira ticket and a pull request into `main` with one approval and a
+  passing build. Branches start with the ticket key, e.g. `SCRUM-33-buy-shares`.
+- **Use case pattern:** `InputBoundary`, `InputData`, `Interactor`, `OutputBoundary`, `OutputData`
+  and `DataAccessInterface` in `usecase/<name>/`; `Controller`, `Presenter`, `State` and
+  `ViewModel` in `interfaceadapter/<name>/`. `app/AppBuilder` wires each screen and use case.
+- **Tests:** an in-memory DAO, a fake presenter and a fixed `Clock`, as in
+  [`ExampleInteractorTest`](src/test/java/app/ExampleInteractorTest.java). Names follow
+  `action_condition_result`. Never call the real APIs in tests; use `FakeStockDataGateway`.
+- **Money** is integer cents, never `double`.
 
-| API | Used for |
-|---|---|
-| [Finnhub](https://finnhub.io/docs/api) | Quotes, symbol search, company profile |
-| [Twelve Data](https://twelvedata.com/docs) | Daily price history for charts, and fallback quotes |
-
-Both work on their free plans. Finnhub allows 60 requests a minute and Twelve Data 8 a minute, so
-daily history is cached and fetched at most once a day. Use cases reach both through
-`usecase.shared.StockDataGateway`: `RealStockDataGateway` in real mode, and `FakeStockDataGateway`
-in fake mode and in tests.
-[`docs/stock-data.md`](docs/stock-data.md) has the test results, rate limits, fallbacks, and how to
-re-record the fake's data.
-
-## Project structure
-
-```text
-src/main/java/
-  entity/            Business objects: User, Account, Order, Trade, Money, the ledger
-  usecase/           One package per use case (signup, login, buy, ...) and usecase/shared
-  interfaceadapter/  Controllers, presenters, states and view models
-  dataaccess/        In-memory and SQLite DAOs, the stock data gateways
-  view/              Swing screens; view/ui has shared table and formatting helpers
-  app/               Main, AppBuilder (wires everything together) and AppConfig
-src/main/resources/  schema.sql and the recorded stock data
-src/test/java/       Tests, in the same packages, plus architecture/ArchitectureTest
-docs/                Wireframes, screenshots and the guides listed below
-spike/               MarketDataSpike, which tests the APIs and records the fake's data
-```
-
-Each use case follows the same pattern: `InputBoundary`, `InputData`, `Interactor`,
-`OutputBoundary`, `OutputData` and `DataAccessInterface` in `usecase/<name>/`, and `Controller`,
-`Presenter`, `State` and `ViewModel` in `interfaceadapter/<name>/`.
-
-## Contributing and testing
-
-### How we work
-
-- Every change goes through a pull request into `main`, with one approval and a passing build.
-- Branch names start with the Jira key, e.g. `SCRUM-19-ledger-entities`, so they link to the ticket.
-- Package names have no underscores, because Google Checkstyle rejects them. Interfaces shared by
-  several use cases (such as `StockDataGateway`) go in `usecase.shared`.
-- Money is stored as integer cents; never use `double` or `REAL` for money. Every movement of cash
-  is a journal entry; [`docs/ledger.md`](docs/ledger.md) explains debits, credits and the ledger
-  classes.
-
-### Adding a screen or use case
-
-`app/AppBuilder` has one `addXView()` method per screen and one `addXUseCase()` method per use case.
-Change only your own methods:
-
-1. Replace the `PlaceholderView` in your `addXView()` with your real view. Screen names are in
-   `interfaceadapter/ViewNames`.
-2. Add `addXUseCase()`, which creates the interactor, presenter and controller and gives the
-   controller to the view. Call it from `app/Main` after the views.
-3. If your use case needs a new data access interface, add a field for it in `AppBuilder` and set it
-   in both branches of the constructor, which picks the in-memory or SQLite DAO from the data mode.
-
-[`docs/ui-guide.md`](docs/ui-guide.md) says which theme and helpers to use, so every screen looks
-the same.
-
-### Architecture rules
-
-[`ArchitectureTest`](src/test/java/architecture/ArchitectureTest.java) checks these on every build,
-so breaking one fails `mvn clean verify` and CI. The failure names each class and the dependency
-that broke the rule. Only production code is checked; tests may use anything.
-
-| Rule | Allowed | Not allowed |
-|---|---|---|
-| `entity` only uses Java | `entity`, `java.*` | everything else, including `usecase` |
-| `usecase` only uses entities and Java | `usecase`, `entity`, `java.*` | `interfaceadapter`, `dataaccess`, `view`, libraries |
-| Neither `entity` nor `usecase` touches the UI, network, JSON, database or files | | Swing, AWT, OkHttp, `java.net`, org.json, `java.sql`, `java.io`, `java.nio.file` |
-| `view` never uses `dataaccess` | | any `dataaccess` class (screens go through controllers and use cases) |
-
-If a feature needs something a rule forbids, put that code in an outer layer behind an interface
-the use case owns (like `StockDataGateway`), rather than changing the rule.
-
-### Testing
-
-- `mvn clean verify` runs the JUnit 5 tests, the architecture rules, the coverage report
-  (`target/site/jacoco/index.html`) and Checkstyle (`target/checkstyle-result.xml`). CI runs the
-  same command on every pull request and uploads both reports.
-- Copy the pattern in [`ExampleInteractorTest`](src/test/java/app/ExampleInteractorTest.java) when
-  testing a use case:
-  - an **in-memory DAO** instead of SQLite, so tests are fast and need no files;
-  - a **fake presenter** that records what the interactor sent, so tests check output data, not the
-    UI;
-  - a **fixed `Clock`**, so time-based logic gives the same result every run.
-- Model actions as types (records and enums, e.g. `OrderSide.BUY`), never as strings that need
-  parsing.
-- Name tests after behaviour: `action_condition_expectedResult`, e.g.
-  `placeOrder_zeroQuantity_presentsErrorAndSavesNothing`.
-- Test the success path and each failure path of every interactor.
-- Never call the real stock APIs in tests; use `FakeStockDataGateway`.
-
-## More docs
-
-- [`docs/wireframes/`](docs/wireframes/): a design for every screen, with the navigation map,
-  user stories and owners.
-- [`docs/ui-guide.md`](docs/ui-guide.md): theme, shared helpers and how screens behave.
-- [`docs/stock-data.md`](docs/stock-data.md): the APIs, rate limits, fallbacks and the fake
-  gateway.
-- [`docs/ledger.md`](docs/ledger.md): the double-entry ledger, with a worked example.
-- [`TeamContract.md`](TeamContract.md): how the team works together.
+More: [`docs/wireframes/`](docs/wireframes/) (every screen),
+[`docs/ui-guide.md`](docs/ui-guide.md) (theme and accessibility rules),
+[`docs/stock-data.md`](docs/stock-data.md), [`docs/ledger.md`](docs/ledger.md) and
+[`TeamContract.md`](TeamContract.md).
