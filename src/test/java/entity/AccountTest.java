@@ -222,6 +222,17 @@ class AccountTest {
         () -> account.popPosition(trade));
   }
 
+  @Test
+  void popPositionWithCost_tickerNotHeld_throws() {
+    // Inputs
+    Account account = emptyAccount();
+    Trade trade = sellTrade("AAPL", 1);
+
+    // Action and assertion
+    assertReason(TradeException.Reason.SELLER_DOES_NOT_HOLD_TICKER,
+        () -> account.popPosition(trade, Money.of("100.00")));
+  }
+
   // Helpers
 
   /** An account with no positions. */

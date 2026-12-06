@@ -209,6 +209,29 @@ class RealizedGainsInteractorTest {
   }
 
   @Test
+  void execute_buys_areLeftOut() {
+    session.start(alice());
+    dao.trades.add(new Trade("AAPL", OrderSide.BUY, 1, Money.of("100.00"),
+        Instant.parse("2026-01-02T15:00:00Z"), "acc-1", "buy-1"));
+    sell("AAPL", 1, "110.00", "100.00", "2026-02-01T15:00:00Z");
+
+    interactor.execute(RealizedGainsInputData.ALL_TIME);
+
+    assertEquals(1, presenter.success.sales().size());
+  }
+
+  @Test
+  void execute_saleWithNoTime_isLeftOut() {
+    session.start(alice());
+    dao.trades.add(new Trade("AAPL", OrderSide.SELL, 1, Money.of("110.00"), null, "acc-1",
+        "sale-without-time"));
+
+    interactor.execute(RealizedGainsInputData.ALL_TIME);
+
+    assertTrue(presenter.success.sales().isEmpty());
+  }
+
+  @Test
   void execute_saleWithoutItsEntry_isLeftOut() {
     session.start(alice());
     dao.trades.add(sellTrade("AAPL", 1, "110.00", "2026-02-01T15:00:00Z"));

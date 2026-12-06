@@ -28,6 +28,13 @@ class TradeTest {
   }
 
   @Test
+  void constructor_zeroPrice_throws() {
+    // Action / Assertion
+    assertThrows(IllegalArgumentException.class,
+        () -> new Trade("AAPL", OrderSide.BUY, 3, Money.ZERO, NOW, "acc-1", "t-1"));
+  }
+
+  @Test
   void constructor_zeroQuantity_throws() {
     // Action / Assertion
     assertThrows(IllegalArgumentException.class,

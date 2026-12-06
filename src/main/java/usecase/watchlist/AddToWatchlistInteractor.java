@@ -71,7 +71,8 @@ public class AddToWatchlistInteractor implements AddToWatchlistInputBoundary {
     switch (watchlist.add(ticker)) {
       case ALREADY_ON -> presenter.prepareFailView(String.format(ALREADY_ON, ticker));
       case FULL -> presenter.prepareFailView(FULL);
-      case ADDED -> {
+      default -> {
+        // ADDED, the only other result
         dataAccess.saveWatchlist(userId, watchlist);
         WatchlistOutputData output =
             new WatchlistOutputData(quotes.fetch(watchlist), String.format(ADDED, ticker));
@@ -81,7 +82,6 @@ public class AddToWatchlistInteractor implements AddToWatchlistInputBoundary {
           presenter.prepareSuccessView(output);
         }
       }
-      default -> throw new IllegalStateException("Unknown result");
     }
   }
 }
