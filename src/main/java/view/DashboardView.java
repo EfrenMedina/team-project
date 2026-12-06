@@ -2,11 +2,15 @@ package view;
 
 import interfaceadapter.ViewNames;
 import interfaceadapter.navigation.NavigationController;
+import interfaceadapter.portfolio.PortfolioController;
+import interfaceadapter.portfolio.PortfolioState;
+import interfaceadapter.portfolio.PortfolioViewModel;
 import interfaceadapter.watchlist.WatchlistController;
 import interfaceadapter.watchlist.WatchlistState;
 import interfaceadapter.watchlist.WatchlistViewModel;
 import java.awt.BasicStroke;
 import java.awt.BorderLayout;
+import java.awt.Color;
 import java.awt.Component;
 import java.awt.Dimension;
 import java.awt.Graphics;
@@ -15,6 +19,8 @@ import java.awt.Insets;
 import java.awt.RenderingHints;
 import java.awt.event.ActionEvent;
 import java.awt.event.KeyEvent;
+import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
@@ -39,6 +45,10 @@ import view.ui.Formatters;
  * Content of the home screen after login (wireframe 02): total value, buying power and
  * shortcuts on the left, and the Stocks and Watchlist card on the right.
  *
+ * <p>The total value ("Investing"), today's change, the buying power (cash) and the Stocks list
+ * come from the portfolio use case (US-07), which the Dashboard asks for each time it opens. It
+ * shares the Portfolio screen's view model, so both always show the same numbers.
+ *
  * <p>The watchlist (US-09) shows each followed stock with its latest price and today's change.
  * Clicking a row opens Stock detail, and right-clicking it offers to remove the stock. The
  * list is loaded each time the Dashboard opens and again on every price refresh.
@@ -51,6 +61,18 @@ public class DashboardView extends JPanel {
 
   /** Shown when the watchlist has no stocks. */
   static final String EMPTY_TEXT = "Your watchlist is empty.";
+
+  /** Shown in the Stocks list when the user owns no stocks. */
+  static final String NO_HOLDINGS_TEXT = "No holdings yet.";
+
+  final JLabel investingLabel = Theme.hero("$" + NO_DATA);
+  final JLabel todayLabel = Theme.small("Today");
+  final JLabel buyingPowerLabel = Theme.bodyBold(NO_DATA);
+  final JLabel holdingsEmptyLabel = Theme.small(NO_HOLDINGS_TEXT);
+  final JPanel holdingsRows = column();
+
+  /** One button per holding, in order, so tests can click them. */
+  final List<JButton> holdingRowButtons = new ArrayList<>();
 
   final JLabel watchlistEmptyLabel = Theme.small(EMPTY_TEXT);
   final JLabel watchlistMessageLabel = Theme.label(" ", 13, false, Theme.MUTED);
@@ -65,6 +87,9 @@ public class DashboardView extends JPanel {
   /** Where watchlist requests go; set by the app once the use cases are built. */
   private WatchlistController watchlistController;
 
+  /** Where portfolio requests go; set by the app once the use cases are built. */
+  private PortfolioController portfolioController;
+
   /**
    * Builds the dashboard content with an empty watchlist that is never filled, for screens
    * and tests that don't need it.
@@ -72,7 +97,8 @@ public class DashboardView extends JPanel {
    * @param navigation used to switch screens when a shortcut is clicked
    */
   public DashboardView(NavigationController navigation) {
-    this(navigation, new WatchlistViewModel(), ticker -> { }, Runnable::run);
+    this(navigation, new WatchlistViewModel(), new PortfolioViewModel(), ticker -> { },
+        Runnable::run);
   }
 
   /**
@@ -80,18 +106,21 @@ public class DashboardView extends JPanel {
    *
    * @param navigation used to switch screens when a shortcut is clicked
    * @param watchlistViewModel the watchlist's state
-   * @param openStock opens Stock detail for a ticker, for a clicked watchlist row
-   * @param useCaseExecutor runs watchlist requests off the Swing event thread
+   * @param portfolioViewModel the portfolio's state, shared with the Portfolio screen
+   * @param openStock opens Stock detail for a ticker, for a clicked holding or watchlist row
+   * @param useCaseExecutor runs the watchlist and portfolio requests
    * @throws NullPointerException if any argument is null
    */
   public DashboardView(
       NavigationController navigation,
       WatchlistViewModel watchlistViewModel,
+      PortfolioViewModel portfolioViewModel,
       Consumer<String> openStock,
       Executor useCaseExecutor) {
     super(new BorderLayout());
     Objects.requireNonNull(navigation, "navigation");
     Objects.requireNonNull(watchlistViewModel, "watchlistViewModel");
+    Objects.requireNonNull(portfolioViewModel, "portfolioViewModel");
     this.openStock = Objects.requireNonNull(openStock, "openStock");
     this.useCaseExecutor = Objects.requireNonNull(useCaseExecutor, "useCaseExecutor");
     setBackground(Theme.BACKGROUND);
@@ -109,6 +138,35 @@ public class DashboardView extends JPanel {
       }
     });
     showWatchlist(watchlistViewModel.getState());
+
+    portfolioViewModel.addPropertyChangeListener(event -> {
+      if (PortfolioViewModel.STATE_PROPERTY.equals(event.getPropertyName())) {
+        PortfolioState state = (PortfolioState) event.getNewValue();
+        if (SwingUtilities.isEventDispatchThread()) {
+          showSummary(state);
+        } else {
+          SwingUtilities.invokeLater(() -> showSummary(state));
+        }
+      }
+    });
+    showSummary(portfolioViewModel.getState());
+  }
+
+  /**
+   * Sets where portfolio requests go. The app calls this once, after building the use cases.
+   *
+   * @param portfolioController the controller to call
+   */
+  public void setPortfolioController(PortfolioController portfolioController) {
+    this.portfolioController = portfolioController;
+  }
+
+  /** Loads the total value, today's change, buying power and holdings. */
+  public void refreshSummary() {
+    PortfolioController controller = portfolioController;
+    if (controller != null) {
+      useCaseExecutor.execute(controller::execute);
+    }
   }
 
   /**
@@ -139,6 +197,105 @@ public class DashboardView extends JPanel {
     if (controller != null) {
       useCaseExecutor.execute(() -> controller.remove(ticker));
     }
+  }
+
+  // ---- Summary and holdings ----
+
+  /**
+   * Shows the portfolio's numbers: dashes until it has loaded, as before the first load and
+   * after logout.
+   *
+   * @param state the portfolio's state
+   */
+  private void showSummary(PortfolioState state) {
+    holdingsRows.removeAll();
+    holdingRowButtons.clear();
+    if (!state.loaded()) {
+      investingLabel.setText("$" + NO_DATA);
+      todayLabel.setText("Today");
+      todayLabel.setForeground(Theme.MUTED);
+      buyingPowerLabel.setText(NO_DATA);
+    } else {
+      investingLabel.setText(Formatters.money(state.totalValueCents()));
+      todayLabel.setText(Formatters.signedMoney(state.todayCents()) + " ("
+          + PortfolioView.signedPercent(state.todayPercent()) + ") Today");
+      todayLabel.setForeground(colourOf(state.todayCents()));
+      buyingPowerLabel.setText(Formatters.money(state.cashCents()));
+      for (PortfolioState.Row row : state.rows()) {
+        JButton button = holdingRow(row);
+        holdingRowButtons.add(button);
+        holdingsRows.add(button);
+      }
+    }
+    holdingsEmptyLabel.setVisible(holdingRowButtons.isEmpty());
+    holdingsRows.revalidate();
+    holdingsRows.repaint();
+  }
+
+  /** A clickable holding: ticker and share count on the left, price and today's move right. */
+  private JButton holdingRow(PortfolioState.Row row) {
+    JPanel left = new JPanel(new BorderLayout());
+    left.setOpaque(false);
+    left.add(Theme.bodyBold(row.ticker()), BorderLayout.NORTH);
+    left.add(Theme.small(shares(row.quantity())), BorderLayout.SOUTH);
+
+    String percent = todayPercent(row);
+    JLabel price = Theme.bodyBold(
+        row.priceCents() == null ? NO_DATA : Formatters.money(row.priceCents()));
+    JLabel change = Theme.label(percent == null ? " " : percent, 13, false,
+        colourOf(row.todayCents() == null ? 0 : row.todayCents()));
+    JPanel right = new JPanel(new BorderLayout());
+    right.setOpaque(false);
+    price.setHorizontalAlignment(JLabel.RIGHT);
+    change.setHorizontalAlignment(JLabel.RIGHT);
+    right.add(price, BorderLayout.NORTH);
+    right.add(change, BorderLayout.SOUTH);
+
+    JPanel content = new JPanel(new BorderLayout());
+    content.setOpaque(false);
+    content.add(left, BorderLayout.WEST);
+    content.add(right, BorderLayout.EAST);
+
+    JButton button = Theme.flatButton("", false);
+    button.setBackground(Theme.SURFACE);
+    button.setLayout(new BorderLayout());
+    button.setMargin(new Insets(8, 0, 8, 0));
+    button.add(content);
+    button.getAccessibleContext().setAccessibleName(
+        row.ticker() + ", " + shares(row.quantity()));
+    button.setToolTipText("Open " + row.ticker());
+    button.addActionListener(e -> openStock.accept(row.ticker()));
+    button.setAlignmentX(LEFT_ALIGNMENT);
+    button.setMaximumSize(new Dimension(Integer.MAX_VALUE, 52));
+    return button;
+  }
+
+  /**
+   * Today's move as a percentage of what the holding was worth at the start of the day, the
+   * same way the portfolio's total "Today" percentage is worked out.
+   *
+   * @return the signed percentage, or null if the price or the day's start value is missing
+   */
+  static String todayPercent(PortfolioState.Row row) {
+    if (row.todayCents() == null) {
+      return null;
+    }
+    long startOfDay = row.marketValueCents() - row.todayCents();
+    if (startOfDay <= 0) {
+      return null;
+    }
+    BigDecimal percent = BigDecimal.valueOf(row.todayCents() * 100L)
+        .divide(BigDecimal.valueOf(startOfDay), 2, RoundingMode.HALF_EVEN);
+    return PortfolioView.signedPercent(percent);
+  }
+
+  private static String shares(long quantity) {
+    return quantity + (quantity == 1 ? " share" : " shares");
+  }
+
+  /** Green for a gain, red for a loss, and grey for no change. */
+  private static Color colourOf(long cents) {
+    return cents > 0 ? Theme.UP : cents < 0 ? Theme.DOWN : Theme.MUTED;
   }
 
   // ---- Watchlist ----
@@ -216,29 +373,29 @@ public class DashboardView extends JPanel {
 
   // ---- Layout ----
 
-  private static JComponent mainColumn(NavigationController navigation) {
+  private JComponent mainColumn(NavigationController navigation) {
     JPanel column = column();
     column.setBorder(BorderFactory.createEmptyBorder(48, 40, 24, 40));
     column.add(Theme.small("Investing"));
     column.add(Box.createVerticalStrut(4));
-    column.add(Theme.hero("$" + NO_DATA));
+    column.add(investingLabel);
     column.add(Box.createVerticalStrut(4));
-    column.add(Theme.small("Today"));
+    column.add(todayLabel);
     column.add(Box.createVerticalStrut(32));
     column.add(divider());
-    column.add(row("Buying power", NO_DATA, null, navigation));
+    column.add(row("Buying power", buyingPowerLabel, null, navigation));
     column.add(divider());
-    column.add(row("Last trade", "›", ViewNames.TRADE_HISTORY, navigation));
+    column.add(row("Last trade", Theme.bodyBold("›"), ViewNames.TRADE_HISTORY, navigation));
     return column;
   }
 
   /** A full-width row; clickable when {@code target} is not null. */
   private static JComponent row(
-      String label, String value, String target, NavigationController navigation) {
+      String label, JLabel value, String target, NavigationController navigation) {
     JPanel content = new JPanel(new BorderLayout());
     content.setOpaque(false);
     content.add(Theme.body(label), BorderLayout.WEST);
-    content.add(Theme.bodyBold(value), BorderLayout.EAST);
+    content.add(value, BorderLayout.EAST);
 
     JComponent row;
     if (target == null) {
@@ -264,7 +421,9 @@ public class DashboardView extends JPanel {
     JPanel content = column();
     content.add(Theme.h2("Stocks"));
     content.add(Box.createVerticalStrut(16));
-    content.add(Theme.small("No holdings yet."));
+    holdingsEmptyLabel.setAlignmentX(LEFT_ALIGNMENT);
+    content.add(holdingsEmptyLabel);
+    content.add(holdingsRows);
     content.add(Box.createVerticalStrut(24));
     content.add(divider());
     content.add(Box.createVerticalStrut(20));

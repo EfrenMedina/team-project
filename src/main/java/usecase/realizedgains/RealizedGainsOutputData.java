@@ -10,15 +10,16 @@ import java.util.Objects;
  * The realized gains report: one row per sale and the totals.
  *
  * <p>Percentages are already multiplied by 100 and rounded to two decimal places, so
- * {@code 2.80} means 2.80%. The fee of a sale is not taken off its gain; the ledger records
- * it separately as a commission expense.
+ * {@code 2.80} means 2.80%. Gains are after fees: the sale's commission and the buy
+ * commissions of the shares sold are taken off.
  *
  * @param year the year shown, or null for all time
  * @param sales the sales in that year, newest first
  * @param bySymbol the net gain of each ticker sold, largest gain first
  * @param totalProceeds what every sale was sold for, added up
  * @param totalCostBasis the cost base of every share sold, added up
- * @param netGain the realized gains minus the realized losses, from the ledger
+ * @param totalFees the buy and sell commissions of every sale, added up
+ * @param netGain the realized gains minus the realized losses, after fees
  * @param returnPercent the net gain as a percentage of the total cost basis
  * @param gains the gains of the sales that made money, added up
  * @param gainCount how many sales made money
@@ -32,6 +33,7 @@ public record RealizedGainsOutputData(
     List<SymbolGain> bySymbol,
     Money totalProceeds,
     Money totalCostBasis,
+    Money totalFees,
     Money netGain,
     BigDecimal returnPercent,
     Money gains,
@@ -59,7 +61,8 @@ public record RealizedGainsOutputData(
    * @param quantity how many shares were sold
    * @param proceeds the price times the quantity, before the fee
    * @param costBasis the average cost of the shares sold, from the sale's journal entry
-   * @param gain proceeds minus cost basis; negative for a loss
+   * @param fees the sale's commission plus the buy commissions of the shares sold
+   * @param gain proceeds minus cost basis minus fees; negative for a loss
    * @param returnPercent the gain as a percentage of the cost basis
    */
   public record Sale(
@@ -68,6 +71,7 @@ public record RealizedGainsOutputData(
       long quantity,
       Money proceeds,
       Money costBasis,
+      Money fees,
       Money gain,
       BigDecimal returnPercent) {
   }

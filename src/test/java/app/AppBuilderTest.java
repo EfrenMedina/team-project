@@ -8,6 +8,9 @@ import static org.junit.jupiter.api.Assertions.fail;
 
 import dataaccess.FakeStockDataGateway;
 import dataaccess.InMemoryStockDataGateway;
+import entity.FlatFeeCommission;
+import entity.Money;
+import entity.ZeroCommission;
 import interfaceadapter.ViewNames;
 import java.awt.Component;
 import java.awt.Container;
@@ -35,6 +38,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import view.Sidebar;
+import view.ui.Formatters;
 
 /** Checks the app shell without opening a window, so it also runs on headless CI. */
 class AppBuilderTest {
@@ -233,6 +237,42 @@ class AppBuilderTest {
   }
 
   @Test
+  void signUpThenBuy_dashboardShowsTotalBuyingPowerAndTheHolding() throws Exception {
+    builder.showFirstScreen();
+    signUp("ivan");
+
+    // Right after sign-up the Dashboard shows the $100,000.00 of cash
+    Component dashboard = card(ViewNames.DASHBOARD);
+    waitForLabelStartingWith(dashboard, "$100,000.00");
+    assertTrue(hasLabel(dashboard, "No holdings yet."));
+
+    // Buy 3 AAPL on the trade ticket
+    onSwingThread(() -> navigateTo(ViewNames.TRADE_TICKET));
+    List<JTextField> ticketFields = textFields(card(ViewNames.TRADE_TICKET));
+    onSwingThread(() -> {
+      ticketFields.get(0).setText("AAPL");
+      ticketFields.get(1).setText("3");
+      button(card(ViewNames.TRADE_TICKET), "Buy").doClick();
+    });
+    waitForLabelStartingWith(card(ViewNames.TRADE_TICKET), "Bought 3 AAPL");
+
+    // Back on the Dashboard: the holding is listed, and the fee and shares came out of cash
+    onSwingThread(() -> navigateTo(ViewNames.DASHBOARD));
+    long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(20);
+    while (all(dashboard, AbstractButton.class).stream()
+        .noneMatch(b -> "AAPL, 3 shares".equals(b.getAccessibleContext().getAccessibleName()))) {
+      assertTrue(System.nanoTime() < deadline, "the AAPL holding never appeared");
+      Thread.sleep(20);
+      flushSwingThread();
+    }
+    JLabel noHoldings = all(dashboard, JLabel.class).stream()
+        .filter(l -> "No holdings yet.".equals(l.getText())).findFirst().orElseThrow();
+    assertFalse(noHoldings.isVisible());
+    assertFalse(hasLabel(dashboard, "$100,000.00"));
+    assertFalse(hasLabel(dashboard, "—"));
+  }
+
+  @Test
   void signUpThenBuy_thenOpenPortfolio_showsTheHoldingAndCash() throws Exception {
     builder.showFirstScreen();
 
@@ -379,6 +419,10 @@ class AppBuilderTest {
     waitForRows(table, 2);
     assertEquals("AAPL", table.getValueAt(0, 1));
     assertEquals(2L, table.getValueAt(0, 2));
+    // Bought and sold at the same recorded price, so the loss is the commissions: the sale's
+    // $4.95 plus 2/5 of the purchase's $4.95
+    assertEquals("$6.93", table.getValueAt(0, 5));
+    assertEquals(Formatters.MINUS + "$6.93", table.getValueAt(0, 6));
     assertEquals("Total", table.getValueAt(1, 0));
     waitForLabel(card(ViewNames.REALIZED_GAINS), "1 sale");
 
@@ -632,6 +676,38 @@ class AppBuilderTest {
         new AppConfig(AppConfig.DataMode.FAKE, "fh", "td"), folder.resolve("papertrade.db"));
 
     assertInstanceOf(FakeStockDataGateway.class, app.getStockData());
+    app.close();
+  }
+
+  // ---- Commission ----
+
+  @Test
+  void defaultConfig_chargesTheDefaultFlatFee(@TempDir Path folder) {
+    AppBuilder app = new AppBuilder(
+        new AppConfig(AppConfig.DataMode.FAKE), folder.resolve("papertrade.db"));
+
+    assertInstanceOf(FlatFeeCommission.class, app.getCommissionPolicy());
+    assertEquals(Money.of("4.95"), app.getCommissionPolicy().commissionFor(1, Money.of("100")));
+    app.close();
+  }
+
+  @Test
+  void configuredFee_chargesThatFee(@TempDir Path folder) {
+    AppBuilder app = new AppBuilder(
+        new AppConfig(AppConfig.DataMode.FAKE, "", "", Money.of("9.99")),
+        folder.resolve("papertrade.db"));
+
+    assertEquals(Money.of("9.99"), app.getCommissionPolicy().commissionFor(1, Money.of("100")));
+    app.close();
+  }
+
+  @Test
+  void zeroFee_usesNoCommission(@TempDir Path folder) {
+    AppBuilder app = new AppBuilder(
+        new AppConfig(AppConfig.DataMode.FAKE, "", "", Money.ZERO),
+        folder.resolve("papertrade.db"));
+
+    assertInstanceOf(ZeroCommission.class, app.getCommissionPolicy());
     app.close();
   }
 

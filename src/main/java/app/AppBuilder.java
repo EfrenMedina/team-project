@@ -1,6 +1,5 @@
 package app;
 
-import dataaccess.DatabaseException;
 import dataaccess.FakeStockDataGateway;
 import dataaccess.InMemorySessionHolder;
 import dataaccess.InMemoryStockDataGateway;
@@ -13,7 +12,9 @@ import dataaccess.SqliteUserDataAccessObject;
 import dataaccess.SqliteWatchlistDataAccessObject;
 import entity.CommissionPolicy;
 import entity.FlatFeeCommission;
+import entity.Money;
 import entity.UuidIdGenerator;
+import entity.ZeroCommission;
 import interfaceadapter.ClearedOnLogout;
 import interfaceadapter.LoggedInViewModel;
 import interfaceadapter.ViewManagerModel;
@@ -185,10 +186,10 @@ public class AppBuilder {
   // ---- Commission (SCRUM-32) ----
 
   /**
-   * The fee rule for every trade: buys, sells and order fills. Switch to
-   * {@code new ZeroCommission()} for free trades.
+   * The fee rule for every trade: buys, sells and order fills. The constructor picks it from
+   * {@code commission.fee} in {@code config.properties}; see {@link #commissionPolicyFor}.
    */
-  private final CommissionPolicy commissionPolicy = new FlatFeeCommission();
+  private final CommissionPolicy commissionPolicy;
 
   // ---- Buy (US-05) ----
 
@@ -275,6 +276,7 @@ public class AppBuilder {
    */
   AppBuilder(AppConfig config, Path databaseFile) {
     this.config = config;
+    this.commissionPolicy = commissionPolicyFor(config.commissionFee());
     if (config.dataMode() == AppConfig.DataMode.REAL) {
       SqliteDatabase database = SqliteDatabase.openFile(databaseFile);
       SqliteUserDataAccessObject users = new SqliteUserDataAccessObject(database);
@@ -312,6 +314,16 @@ public class AppBuilder {
     cardPanel.setLayout(cardLayout);
     cardPanel.setBackground(Theme.BACKGROUND);
     new ViewManager(cardPanel, cardLayout, viewManagerModel);
+  }
+
+  /**
+   * Picks the fee rule for a fee per trade: no commission for zero, else that flat fee.
+   *
+   * @param fee the fee per trade, from {@link AppConfig#commissionFee()}; zero or more
+   * @return the policy every buy and sell uses
+   */
+  static CommissionPolicy commissionPolicyFor(Money fee) {
+    return fee.isZero() ? new ZeroCommission() : new FlatFeeCommission(fee);
   }
 
   // ---- 01 Login / Sign up (US-01, US-02) ----
@@ -391,14 +403,16 @@ public class AppBuilder {
   // ---- 02 Dashboard + watchlist (US-09) ----
 
   /**
-   * Adds the dashboard. Each time it opens it loads the watchlist again, once
-   * {@link #addWatchlistUseCase()} has connected it.
+   * Adds the dashboard. Each time it opens it loads the watchlist and the portfolio summary
+   * again, once {@link #addWatchlistUseCase()} and {@link #addPortfolioUseCase()} have
+   * connected them.
    */
   public AppBuilder addDashboardView() {
-    dashboardView =
-        new DashboardView(navigation, watchlistViewModel, this::openStock, Runnable::run);
+    dashboardView = new DashboardView(navigation, watchlistViewModel, portfolioViewModel,
+        this::openStock, Runnable::run);
     viewManagerModel.addPropertyChangeListener(event -> {
       if (ViewNames.DASHBOARD.equals(viewManagerModel.getState())) {
+        dashboardView.refreshSummary();
         dashboardView.refreshWatchlist();
       }
     });
@@ -443,6 +457,7 @@ public class AppBuilder {
     if (dashboardView != null
         && sessionHolder.currentUser().isPresent()
         && ViewNames.DASHBOARD.equals(viewManagerModel.getState())) {
+      dashboardView.refreshSummary();
       dashboardView.refreshWatchlist();
     }
   }
@@ -628,9 +643,10 @@ public class AppBuilder {
   }
 
   /**
-   * Connects the Portfolio screen to the view-portfolio use case. It reads the positions and
-   * ledger the buy and sell use cases saved, and a price for each holding. Call after
-   * {@link #addPortfolioView()}.
+   * Connects the Portfolio screen, and the Dashboard's total value, buying power and Stocks
+   * list, to the view-portfolio use case. It reads the positions and ledger the buy and sell
+   * use cases saved, and a price for each holding. Call after {@link #addPortfolioView()}, and
+   * after {@link #addDashboardView()} for the Dashboard to show them.
    *
    * @return this builder
    * @throws IllegalStateException if the portfolio screen hasn't been added
@@ -643,7 +659,11 @@ public class AppBuilder {
     PortfolioInteractor interactor = new PortfolioInteractor(
         portfolioDataAccess, presenter, getStockData(), sessionHolder,
         Clock.system(MARKET_ZONE));
-    portfolioView.setController(new PortfolioController(interactor));
+    PortfolioController controller = new PortfolioController(interactor);
+    portfolioView.setController(controller);
+    if (dashboardView != null) {
+      dashboardView.setPortfolioController(controller);
+    }
     return this;
   }
 
@@ -756,6 +776,10 @@ public class AppBuilder {
 
   ViewManagerModel getViewManagerModel() {
     return viewManagerModel;
+  }
+
+  CommissionPolicy getCommissionPolicy() {
+    return commissionPolicy;
   }
 
   StockDataGateway getStockData() {

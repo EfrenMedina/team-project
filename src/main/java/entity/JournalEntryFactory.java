@@ -68,8 +68,7 @@ public final class JournalEntryFactory {
       lines.add(new LedgerLine(LedgerAccount.COMMISSION_EXPENSE, EntrySide.DEBIT, commission));
     }
     lines.add(new LedgerLine(LedgerAccount.CASH, EntrySide.CREDIT, sharesCost.add(commission)));
-    String description = "Buy " + trade.quantity() + " " + trade.ticker();
-    return new JournalEntry(entryId, trade.accountId(), description, postedAt, lines);
+    return new JournalEntry(entryId, trade.accountId(), buyDescription(trade), postedAt, lines);
   }
 
   /**
@@ -140,6 +139,17 @@ public final class JournalEntryFactory {
           LedgerAccount.CASH, EntrySide.CREDIT, commission.subtract(proceeds)));
     }
     return new JournalEntry(entryId, trade.accountId(), sellDescription(trade), postedAt, lines);
+  }
+
+  /**
+   * Returns the description {@link #forBuy} gives a purchase's entry, for example "Buy 5 AAPL".
+   * The realized gains report uses it, with the time, to find the entry of each purchase.
+   *
+   * @param trade the purchase
+   * @return the description of its journal entry
+   */
+  public static String buyDescription(Trade trade) {
+    return "Buy " + trade.quantity() + " " + trade.ticker();
   }
 
   /**

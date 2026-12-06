@@ -44,13 +44,15 @@ class RealizedGainsViewTest {
     assertEquals(2L, view.table.getValueAt(0, 2));
     assertEquals("$510.20", view.table.getValueAt(0, 3));
     assertEquals("$537.80", view.table.getValueAt(0, 4));
-    assertEquals(MINUS + "$27.60", view.table.getValueAt(0, 5));
-    assertEquals(MINUS + "5.13%", view.table.getValueAt(0, 6));
-    assertEquals("+$62.30", view.table.getValueAt(1, 5));
+    assertEquals("$9.90", view.table.getValueAt(0, 5));
+    assertEquals(MINUS + "$27.60", view.table.getValueAt(0, 6));
+    assertEquals(MINUS + "5.13%", view.table.getValueAt(0, 7));
+    assertEquals("+$62.30", view.table.getValueAt(1, 6));
     assertEquals("Total", view.table.getValueAt(2, 0));
     assertEquals("$1,430.70", view.table.getValueAt(2, 3));
-    assertEquals("+$34.70", view.table.getValueAt(2, 5));
-    assertEquals("+2.49%", view.table.getValueAt(2, 6));
+    assertEquals("$9.90", view.table.getValueAt(2, 5));
+    assertEquals("+$34.70", view.table.getValueAt(2, 6));
+    assertEquals("+2.49%", view.table.getValueAt(2, 7));
   }
 
   @Test
@@ -105,7 +107,7 @@ class RealizedGainsViewTest {
   @Test
   void noSales_showsTheEmptyMessageAndHidesTheChart() throws Exception {
     viewModel.setState(new RealizedGainsState(true, 2020, List.of(2026), List.of(), List.of(),
-        0, 0, 0, BigDecimal.ZERO, 0, 0, 0, 0, "You didn't sell any shares in 2020.", null));
+        0, 0, 0, 0, BigDecimal.ZERO, 0, 0, 0, 0, "You didn't sell any shares in 2020.", null));
     flushSwingThread();
 
     assertEquals(0, view.table.getRowCount());
@@ -227,13 +229,13 @@ class RealizedGainsViewTest {
   private static RealizedGainsState sample(String error, Integer year) {
     return new RealizedGainsState(true, year, List.of(2026, 2025),
         List.of(
-            new RealizedGainsState.Row("Oct 24, 2026", "TSLA", 2, 51_020, 53_780, -2_760,
+            new RealizedGainsState.Row("Oct 24, 2026", "TSLA", 2, 51_020, 53_780, 990, -2_760,
                 new BigDecimal("-5.13")),
-            new RealizedGainsState.Row("Sep 18, 2026", "AMZN", 5, 92_050, 85_820, 6_230,
+            new RealizedGainsState.Row("Sep 18, 2026", "AMZN", 5, 92_050, 85_820, 0, 6_230,
                 new BigDecimal("7.26"))),
         List.of(new RealizedGainsState.Bar("AMZN", 6_230),
             new RealizedGainsState.Bar("TSLA", -2_760)),
-        143_070, 139_600, 3_470, new BigDecimal("2.49"), 6_230, 1, -2_760, 1, null, error);
+        143_070, 139_600, 990, 3_470, new BigDecimal("2.49"), 6_230, 1, -2_760, 1, null, error);
   }
 
   private static void waitUntil(java.util.function.BooleanSupplier condition) throws Exception {

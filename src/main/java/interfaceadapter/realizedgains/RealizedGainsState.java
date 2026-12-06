@@ -15,7 +15,8 @@ import java.util.Objects;
  * @param bySymbol the net gain of each ticker, largest first
  * @param totalProceedsCents what every sale shown was sold for
  * @param totalCostCents the cost basis of every sale shown
- * @param netCents the net realized gain
+ * @param totalFeesCents the buy and sell commissions of every sale shown
+ * @param netCents the net realized gain, after fees
  * @param returnPercent the net gain as a percentage of the total cost basis
  * @param gainsCents the gains of the sales that made money
  * @param gainCount how many sales made money
@@ -32,6 +33,7 @@ public record RealizedGainsState(
     List<Bar> bySymbol,
     long totalProceedsCents,
     long totalCostCents,
+    long totalFeesCents,
     long netCents,
     BigDecimal returnPercent,
     long gainsCents,
@@ -46,8 +48,8 @@ public record RealizedGainsState(
 
   /** Nothing loaded and no error, as shown before the first load and after logout. */
   public static final RealizedGainsState EMPTY = new RealizedGainsState(
-      false, null, List.of(), List.of(), List.of(), 0, 0, 0, BigDecimal.ZERO, 0, 0, 0, 0,
-      NO_SALES, null);
+      false, null, List.of(), List.of(), List.of(), 0, 0, 0, 0, BigDecimal.ZERO,
+      0, 0, 0, 0, NO_SALES, null);
 
   /**
    * Creates the state.
@@ -69,7 +71,8 @@ public record RealizedGainsState(
    */
   public RealizedGainsState withError(String message) {
     return new RealizedGainsState(loaded, year, years, rows, bySymbol, totalProceedsCents,
-        totalCostCents, netCents, returnPercent, gainsCents, gainCount, lossesCents, lossCount,
+        totalCostCents, totalFeesCents, netCents, returnPercent, gainsCents, gainCount,
+        lossesCents, lossCount,
         emptyMessage, message);
   }
 
@@ -81,7 +84,8 @@ public record RealizedGainsState(
    * @param quantity how many shares were sold
    * @param proceedsCents the price times the quantity, before the fee
    * @param costCents the cost basis of the shares sold
-   * @param gainCents proceeds minus cost basis
+   * @param feesCents the sale's commission plus the buy commissions of the shares sold
+   * @param gainCents proceeds minus cost basis minus fees
    * @param returnPercent the gain as a percentage of the cost basis
    */
   public record Row(
@@ -90,6 +94,7 @@ public record RealizedGainsState(
       long quantity,
       long proceedsCents,
       long costCents,
+      long feesCents,
       long gainCents,
       BigDecimal returnPercent) {
   }

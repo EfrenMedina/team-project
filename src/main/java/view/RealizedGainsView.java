@@ -42,7 +42,8 @@ public class RealizedGainsView extends JPanel {
   static final String ALL_TIME = "All time";
 
   private static final String[] COLUMNS = {
-      "Sell date", "Symbol", "Shares", "Proceeds", "Cost basis", "Realized gain", "Return"};
+      "Sell date", "Symbol", "Shares", "Proceeds", "Cost basis", "Fees", "Realized gain",
+      "Return"};
   private static final String TABLE_CARD = "table";
   private static final String EMPTY_CARD = "empty";
   private static final String NO_DATA = "—";
@@ -57,7 +58,7 @@ public class RealizedGainsView extends JPanel {
   final JLabel lossCountLabel = Theme.small(" ");
   final JLabel messageLabel = Theme.label(" ", 13, false, Theme.DOWN);
   final JLabel emptyLabel = Theme.small(RealizedGainsState.NO_SALES);
-  final AppTable table = new AppTable(COLUMNS, 2, 3, 4);
+  final AppTable table = new AppTable(COLUMNS, 2, 3, 4, 5);
   final GainBarChart chart = new GainBarChart();
 
   /** The latest background load, so tests can wait for it. */
@@ -118,8 +119,9 @@ public class RealizedGainsView extends JPanel {
     body.add(results, BorderLayout.CENTER);
     body.add(chartSection, BorderLayout.SOUTH);
     add(body, BorderLayout.CENTER);
-    add(Theme.footnote("Cost basis uses the average cost per share. Fees are not taken off "
-        + "the gain; they show as commission in the ledger."), BorderLayout.SOUTH);
+    add(Theme.footnote("Cost basis uses the average cost per share. Realized gain is after "
+        + "fees: the sale's commission and the buy commissions of the shares sold."),
+        BorderLayout.SOUTH);
 
     yearBox.getAccessibleContext().setAccessibleName("Year");
     yearBox.addActionListener(e -> {
@@ -227,6 +229,7 @@ public class RealizedGainsView extends JPanel {
           row.quantity(),
           Formatters.money(row.proceedsCents()),
           Formatters.money(row.costCents()),
+          Formatters.money(row.feesCents()),
           Formatters.signedMoney(row.gainCents()),
           PortfolioView.signedPercent(row.returnPercent()));
     }
@@ -234,6 +237,7 @@ public class RealizedGainsView extends JPanel {
       table.addRow("Total", "", "",
           Formatters.money(state.totalProceedsCents()),
           Formatters.money(state.totalCostCents()),
+          Formatters.money(state.totalFeesCents()),
           Formatters.signedMoney(state.netCents()),
           PortfolioView.signedPercent(state.returnPercent()));
     }
@@ -354,7 +358,7 @@ public class RealizedGainsView extends JPanel {
   }
 
   private void styleTable() {
-    table.useSignedColumns(5, 6);
+    table.useSignedColumns(6, 7);
     table.setBackground(Theme.SURFACE);
     table.setForeground(Theme.TEXT);
     table.setRowHeight(44);

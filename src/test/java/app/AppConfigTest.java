@@ -6,6 +6,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import app.AppConfig.DataMode;
+import entity.Money;
 import java.util.Map;
 import java.util.Properties;
 import org.junit.jupiter.api.Test;
@@ -104,11 +105,74 @@ class AppConfigTest {
     String text = new AppConfig(DataMode.REAL, "secret-fh", "secret-td").toString();
 
     assertFalse(text.contains("secret"));
-    assertEquals("AppConfig[dataMode=REAL, finnhubKey=set, twelveDataKey=set]", text);
+    assertEquals(
+        "AppConfig[dataMode=REAL, finnhubKey=set, twelveDataKey=set, commissionFee=4.95]", text);
   }
 
   @Test
   void constructor_nullKey_throws() {
     assertThrows(NullPointerException.class, () -> new AppConfig(DataMode.REAL, null, ""));
+  }
+
+  // ---- Commission fee ----
+
+  @Test
+  void from_noFeeSet_usesDefaultFlatFee() {
+    assertEquals(Money.of("4.95"),
+        AppConfig.from(new Properties(), null, NO_ENV).commissionFee());
+  }
+
+  @Test
+  void from_blankFee_usesDefaultFlatFee() {
+    Properties file = new Properties();
+    file.setProperty("commission.fee", "  ");
+
+    assertEquals(Money.of("4.95"), AppConfig.from(file, null, NO_ENV).commissionFee());
+  }
+
+  @Test
+  void from_feeInFile_readsAndTrimsIt() {
+    Properties file = new Properties();
+    file.setProperty("commission.fee", " 9.99 ");
+
+    assertEquals(Money.of("9.99"), AppConfig.from(file, null, NO_ENV).commissionFee());
+  }
+
+  @Test
+  void from_zeroFee_meansNoFee() {
+    Properties file = new Properties();
+    file.setProperty("commission.fee", "0");
+
+    assertTrue(AppConfig.from(file, null, NO_ENV).commissionFee().isZero());
+  }
+
+  @Test
+  void from_negativeFee_throwsWithClearMessage() {
+    Properties file = new Properties();
+    file.setProperty("commission.fee", "-1");
+    IllegalArgumentException e =
+        assertThrows(IllegalArgumentException.class, () -> AppConfig.from(file, null, NO_ENV));
+
+    assertEquals(
+        "commission.fee must be an amount of zero or more, such as 4.95 or 0, but was '-1'",
+        e.getMessage());
+  }
+
+  @Test
+  void from_feeNotAnAmount_throwsWithClearMessage() {
+    Properties file = new Properties();
+    file.setProperty("commission.fee", "free");
+    IllegalArgumentException e =
+        assertThrows(IllegalArgumentException.class, () -> AppConfig.from(file, null, NO_ENV));
+
+    assertEquals(
+        "commission.fee must be an amount of zero or more, such as 4.95 or 0, but was 'free'",
+        e.getMessage());
+  }
+
+  @Test
+  void constructor_negativeFee_throws() {
+    assertThrows(IllegalArgumentException.class,
+        () -> new AppConfig(DataMode.FAKE, "", "", Money.of("-0.01")));
   }
 }

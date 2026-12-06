@@ -41,6 +41,7 @@ public class RealizedGainsPresenter implements RealizedGainsOutputBoundary {
             s.quantity(),
             s.proceeds().toCents(),
             s.costBasis().toCents(),
+            s.fees().toCents(),
             s.gain().toCents(),
             s.returnPercent()))
         .toList();
@@ -55,6 +56,7 @@ public class RealizedGainsPresenter implements RealizedGainsOutputBoundary {
         bars,
         outputData.totalProceeds().toCents(),
         outputData.totalCostBasis().toCents(),
+        outputData.totalFees().toCents(),
         outputData.netGain().toCents(),
         outputData.returnPercent(),
         outputData.gains().toCents(),

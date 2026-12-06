@@ -7,12 +7,15 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import dataaccess.InMemorySessionHolder;
 import entity.Account;
+import entity.CommissionPolicy;
+import entity.FlatFeeCommission;
 import entity.JournalEntry;
 import entity.JournalEntryFactory;
 import entity.Money;
 import entity.OrderSide;
 import entity.Trade;
 import entity.User;
+import entity.ZeroCommission;
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.ArrayList;
@@ -132,7 +135,7 @@ class RealizedGainsInteractorTest {
   }
 
   @Test
-  void execute_feeCharged_isNotTakenOffTheGain() {
+  void execute_saleFee_isTakenOffTheGain() {
     session.start(alice());
     Trade trade = sellTrade("AAPL", 5, "170.00", "2026-06-01T15:00:00Z");
     dao.trades.add(trade);
@@ -143,7 +146,73 @@ class RealizedGainsInteractorTest {
 
     RealizedGainsOutputData.Sale sale = presenter.success.sales().get(0);
     assertEquals(Money.of("850.00"), sale.proceeds());
-    assertEquals(Money.of("100.00"), sale.gain());
+    assertEquals(Money.of("9.99"), sale.fees());
+    assertEquals(Money.of("90.01"), sale.gain());
+  }
+
+  // ---- Commissions, as the commission policy charged them ----
+
+  @Test
+  void execute_buyAndSellAtTheSamePrice_showsLossOfBothCommissions() {
+    session.start(alice());
+    CommissionPolicy policy = new FlatFeeCommission();
+    buy("AAPL", 1, "100.00", "2026-06-01T15:00:00Z", policy);
+    sell("AAPL", 1, "100.00", "100.00", "2026-06-02T15:00:00Z", policy);
+
+    interactor.execute(RealizedGainsInputData.ALL_TIME);
+
+    RealizedGainsOutputData out = presenter.success;
+    Money twoFees = FlatFeeCommission.DEFAULT_FEE.add(FlatFeeCommission.DEFAULT_FEE);
+    assertEquals(Money.of("9.90"), twoFees);
+    assertEquals(twoFees, out.sales().get(0).fees());
+    assertEquals(Money.of("-9.90"), out.sales().get(0).gain());
+    assertEquals(new BigDecimal("-9.90"), out.sales().get(0).returnPercent());
+    assertEquals(Money.of("-9.90"), out.netGain());
+    assertEquals(Money.of("9.90"), out.totalFees());
+    assertEquals(1, out.lossCount());
+    assertEquals(Money.of("-9.90"), out.losses());
+  }
+
+  @Test
+  void execute_partSold_takesTheSameShareOfTheBuyCommission() {
+    session.start(alice());
+    CommissionPolicy policy = new FlatFeeCommission(Money.of("5.00"));
+    buy("AAPL", 10, "100.00", "2026-06-01T15:00:00Z", policy);
+    sell("AAPL", 4, "100.00", "400.00", "2026-06-02T15:00:00Z", policy);
+    sell("AAPL", 6, "100.00", "600.00", "2026-06-03T15:00:00Z", policy);
+
+    interactor.execute(RealizedGainsInputData.ALL_TIME);
+
+    // Newest first: the last 6 shares carry the rest of the buy fee, $3.00
+    List<RealizedGainsOutputData.Sale> sales = presenter.success.sales();
+    assertEquals(Money.of("8.00"), sales.get(0).fees());
+    assertEquals(Money.of("7.00"), sales.get(1).fees());
+    assertEquals(Money.of("-15.00"), presenter.success.netGain());
+  }
+
+  @Test
+  void execute_feeChangedBetweenTrades_usesWhatEachTradeWasCharged() {
+    session.start(alice());
+    buy("AAPL", 1, "100.00", "2026-06-01T15:00:00Z", new ZeroCommission());
+    sell("AAPL", 1, "110.00", "100.00", "2026-06-02T15:00:00Z", new FlatFeeCommission());
+
+    interactor.execute(RealizedGainsInputData.ALL_TIME);
+
+    assertEquals(Money.of("4.95"), presenter.success.sales().get(0).fees());
+    assertEquals(Money.of("5.05"), presenter.success.sales().get(0).gain());
+  }
+
+  @Test
+  void execute_buyFeesOfOtherTickers_areNotTaken() {
+    session.start(alice());
+    CommissionPolicy policy = new FlatFeeCommission();
+    buy("MSFT", 1, "100.00", "2026-06-01T15:00:00Z", policy);
+    buy("AAPL", 1, "100.00", "2026-06-01T16:00:00Z", policy);
+    sell("AAPL", 1, "100.00", "100.00", "2026-06-02T15:00:00Z", policy);
+
+    interactor.execute(RealizedGainsInputData.ALL_TIME);
+
+    assertEquals(Money.of("9.90"), presenter.success.sales().get(0).fees());
   }
 
   // ---- Year ----
@@ -310,6 +379,25 @@ class RealizedGainsInteractorTest {
     sell("AMZN", 5, "184.10", "858.20", "2026-09-18T15:00:00Z");
     sell("MSFT", 3, "420.15", "1236.00", "2026-10-20T15:00:00Z");
     sell("TSLA", 2, "255.10", "537.80", "2026-10-24T15:00:00Z");
+  }
+
+  /** Saves a purchase and its journal entry, charged by a commission policy. */
+  private void buy(
+      String ticker, long quantity, String price, String when, CommissionPolicy policy) {
+    Trade trade = new Trade(ticker, OrderSide.BUY, quantity, Money.of(price),
+        Instant.parse(when), "acc-1", "t-" + (++nextId));
+    dao.trades.add(trade);
+    dao.entries.add(JournalEntryFactory.forBuy("e-" + (++nextId), trade.soldAt(), trade,
+        policy.commissionFor(quantity, trade.pricePerShare())));
+  }
+
+  /** Saves a sale and its journal entry, charged by a commission policy. */
+  private void sell(String ticker, long quantity, String price, String cost, String when,
+      CommissionPolicy policy) {
+    Trade trade = sellTrade(ticker, quantity, price, when);
+    dao.trades.add(trade);
+    dao.entries.add(JournalEntryFactory.forSell("e-" + (++nextId), trade.soldAt(), trade,
+        Money.of(cost), policy.commissionFor(quantity, trade.pricePerShare())));
   }
 
   /** Saves a sale and its journal entry, as the sell use case does. */

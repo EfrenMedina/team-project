@@ -27,15 +27,16 @@ class RealizedGainsPresenterTest {
     assertEquals(2026, state.year());
     assertEquals(List.of(2026, 2025), state.years());
     assertEquals(new RealizedGainsState.Row(
-        "Oct 24, 2026", "TSLA", 2, 51020, 53780, -2760, new BigDecimal("-5.13")),
+        "Oct 24, 2026", "TSLA", 2, 51020, 53780, 990, -3750, new BigDecimal("-6.97")),
         state.rows().get(0));
-    assertEquals(List.of(new RealizedGainsState.Bar("TSLA", -2760)), state.bySymbol());
+    assertEquals(List.of(new RealizedGainsState.Bar("TSLA", -3750)), state.bySymbol());
     assertEquals(51020, state.totalProceedsCents());
     assertEquals(53780, state.totalCostCents());
-    assertEquals(-2760, state.netCents());
+    assertEquals(990, state.totalFeesCents());
+    assertEquals(-3750, state.netCents());
     assertEquals(0, state.gainsCents());
     assertEquals(0, state.gainCount());
-    assertEquals(-2760, state.lossesCents());
+    assertEquals(-3750, state.lossesCents());
     assertEquals(1, state.lossCount());
     assertEquals("You didn't sell any shares in 2026.", state.emptyMessage());
     assertNull(state.error());
@@ -73,12 +74,13 @@ class RealizedGainsPresenterTest {
   }
 
   private static RealizedGainsOutputData output(Integer year) {
-    Money loss = Money.of("-27.60");
+    Money loss = Money.of("-37.50");
+    Money fees = Money.of("9.90");
     return new RealizedGainsOutputData(year,
         List.of(new RealizedGainsOutputData.Sale(Instant.parse("2026-10-24T23:30:00Z"), "TSLA", 2,
-            Money.of("510.20"), Money.of("537.80"), loss, new BigDecimal("-5.13"))),
+            Money.of("510.20"), Money.of("537.80"), fees, loss, new BigDecimal("-6.97"))),
         List.of(new RealizedGainsOutputData.SymbolGain("TSLA", loss)),
-        Money.of("510.20"), Money.of("537.80"), loss, new BigDecimal("-5.13"),
+        Money.of("510.20"), Money.of("537.80"), fees, loss, new BigDecimal("-6.97"),
         Money.ZERO, 0, loss, 1, List.of(2026, 2025));
   }
 }

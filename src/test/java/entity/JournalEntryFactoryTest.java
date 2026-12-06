@@ -296,4 +296,14 @@ class JournalEntryFactoryTest {
     assertEquals("Sell 5 AAPL", JournalEntryFactory.sellDescription(sale));
     assertEquals(entry.description(), JournalEntryFactory.sellDescription(sale));
   }
+
+  @Test
+  void buyDescription_matchesTheBuyEntrysDescription() {
+    Trade buy = new Trade("AAPL", OrderSide.BUY, 5, Money.of("170.00"), NOW, "acc-1", "t-8");
+
+    JournalEntry entry = JournalEntryFactory.forBuy("e-8", NOW, buy, Money.ZERO);
+
+    assertEquals("Buy 5 AAPL", JournalEntryFactory.buyDescription(buy));
+    assertEquals(entry.description(), JournalEntryFactory.buyDescription(buy));
+  }
 }

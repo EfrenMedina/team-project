@@ -1,5 +1,7 @@
 package app;
 
+import entity.FlatFeeCommission;
+import entity.Money;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.UncheckedIOException;
@@ -30,11 +32,17 @@ import java.util.Properties;
  * environment variables, or else from {@code finnhub.api.key} and {@code twelvedata.api.key} in
  * {@code config.properties}. {@link #toString()} never shows them.
  *
+ * <p>{@code commission.fee} in {@code config.properties} is the flat fee charged on every buy
+ * and sell, for example {@code 4.95}; {@code 0} means no fee. If it isn't set, or there is no
+ * {@code config.properties}, the fee is {@link FlatFeeCommission#DEFAULT_FEE} ($4.95).
+ *
  * @param dataMode which data sources to use
  * @param finnhubKey the Finnhub API key; empty if not set
  * @param twelveDataKey the Twelve Data API key; empty if not set
+ * @param commissionFee the fee per trade; zero means free trades
  */
-public record AppConfig(DataMode dataMode, String finnhubKey, String twelveDataKey) {
+public record AppConfig(
+    DataMode dataMode, String finnhubKey, String twelveDataKey, Money commissionFee) {
 
   /** The data mode's key, in both {@code config.properties} and system properties. */
   public static final String DATA_MODE_KEY = "data.mode";
@@ -44,6 +52,9 @@ public record AppConfig(DataMode dataMode, String finnhubKey, String twelveDataK
 
   /** The Twelve Data key's name in {@code config.properties}. */
   public static final String TWELVE_DATA_KEY = "twelvedata.api.key";
+
+  /** The commission fee's name in {@code config.properties}. */
+  public static final String COMMISSION_FEE_KEY = "commission.fee";
 
   /** The environment variable that overrides {@link #FINNHUB_KEY}. */
   public static final String FINNHUB_ENV = "FINNHUB_API_KEY";
@@ -63,11 +74,27 @@ public record AppConfig(DataMode dataMode, String finnhubKey, String twelveDataK
    * Creates the settings, trimming the keys.
    *
    * @throws NullPointerException if any argument is null
+   * @throws IllegalArgumentException if {@code commissionFee} is negative
    */
   public AppConfig {
     Objects.requireNonNull(dataMode, "dataMode");
     finnhubKey = Objects.requireNonNull(finnhubKey, "finnhubKey").trim();
     twelveDataKey = Objects.requireNonNull(twelveDataKey, "twelveDataKey").trim();
+    Objects.requireNonNull(commissionFee, "commissionFee");
+    if (commissionFee.isNegative()) {
+      throw new IllegalArgumentException("Commission fee can't be negative: " + commissionFee);
+    }
+  }
+
+  /**
+   * Creates settings with the default commission fee, {@link FlatFeeCommission#DEFAULT_FEE}.
+   *
+   * @param dataMode which data sources to use
+   * @param finnhubKey the Finnhub API key; empty if not set
+   * @param twelveDataKey the Twelve Data API key; empty if not set
+   */
+  public AppConfig(DataMode dataMode, String finnhubKey, String twelveDataKey) {
+    this(dataMode, finnhubKey, twelveDataKey, FlatFeeCommission.DEFAULT_FEE);
   }
 
   /**
@@ -93,7 +120,8 @@ public record AppConfig(DataMode dataMode, String finnhubKey, String twelveDataK
   public String toString() {
     return "AppConfig[dataMode=" + dataMode
         + ", finnhubKey=" + (finnhubKey.isEmpty() ? "not set" : "set")
-        + ", twelveDataKey=" + (twelveDataKey.isEmpty() ? "not set" : "set") + "]";
+        + ", twelveDataKey=" + (twelveDataKey.isEmpty() ? "not set" : "set")
+        + ", commissionFee=" + commissionFee + "]";
   }
 
   /**
@@ -121,7 +149,8 @@ public record AppConfig(DataMode dataMode, String finnhubKey, String twelveDataK
    * @param override the {@code -Ddata.mode} value, or null if not given
    * @param env the environment variables
    * @return the settings
-   * @throws IllegalArgumentException if the mode is not {@code fake} or {@code real}
+   * @throws IllegalArgumentException if the mode is not {@code fake} or {@code real}, or the
+   *     commission fee is not an amount of zero or more
    */
   static AppConfig from(Properties file, String override, Map<String, String> env) {
     String value = override != null ? override : file.getProperty(DATA_MODE_KEY, "fake");
@@ -134,7 +163,31 @@ public record AppConfig(DataMode dataMode, String finnhubKey, String twelveDataK
     }
     String finnhub = key(env, FINNHUB_ENV, file, FINNHUB_KEY);
     String twelveData = key(env, TWELVE_DATA_ENV, file, TWELVE_DATA_KEY);
-    return new AppConfig(mode, finnhub, twelveData);
+    return new AppConfig(mode, finnhub, twelveData, commissionFee(file));
+  }
+
+  /** Returns the file's commission fee, or the default fee if it is missing or blank. */
+  private static Money commissionFee(Properties file) {
+    String value = file.getProperty(COMMISSION_FEE_KEY, "").trim();
+    if (value.isEmpty()) {
+      return FlatFeeCommission.DEFAULT_FEE;
+    }
+    Money fee;
+    try {
+      fee = Money.of(value);
+    } catch (IllegalArgumentException e) {
+      throw new IllegalArgumentException(feeError(value), e);
+    }
+    if (fee.isNegative()) {
+      throw new IllegalArgumentException(feeError(value));
+    }
+    return fee;
+  }
+
+  /** The message for a commission fee that isn't an amount of zero or more. */
+  private static String feeError(String value) {
+    return COMMISSION_FEE_KEY + " must be an amount of zero or more, such as 4.95 or 0, but was '"
+        + value + "'";
   }
 
   /** Returns the environment variable if it is set and not blank, else the file's value. */
