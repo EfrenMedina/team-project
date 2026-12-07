@@ -8,6 +8,7 @@ import entity.Money;
 import entity.OrderSide;
 import entity.Position;
 import entity.Quote;
+import entity.RealizedSales;
 import entity.Trade;
 import entity.User;
 import java.math.BigDecimal;
@@ -102,7 +103,9 @@ public class PortfolioInteractor implements PortfolioInputBoundary {
     List<JournalEntry> entries = dataAccess.findJournalEntries(account.getId());
     Money cash = LedgerBalance.balanceOf(LedgerAccount.CASH, entries);
     Money deposited = LedgerBalance.balanceOf(LedgerAccount.CONTRIBUTED_CAPITAL, entries);
-    Money realized = LedgerBalance.balanceOf(LedgerAccount.REALIZED_GAINS, entries);
+    // After commissions, the same number the realized gains report shows.
+    Money realized = RealizedSales.netGain(dataAccess.findTrades(
+        new TradeHistoryFilter(account.getId(), null, null, null)), entries);
     Map<String, TodaysTrades> today = todaysTrades(account.getId());
 
     List<PortfolioOutputData.Holding> holdings = new ArrayList<>();

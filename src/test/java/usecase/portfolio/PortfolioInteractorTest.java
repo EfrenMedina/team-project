@@ -8,7 +8,9 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import dataaccess.InMemorySessionHolder;
 import entity.Account;
+import entity.CommissionPolicy;
 import entity.CompanyProfile;
+import entity.FlatFeeCommission;
 import entity.JournalEntry;
 import entity.JournalEntryFactory;
 import entity.Money;
@@ -179,6 +181,27 @@ class PortfolioInteractorTest {
     assertEquals(Money.of("8450.00"), out.cash());
     // Sold 5 that cost $550 for $650
     assertEquals(Money.of("100.00"), out.realizedGain());
+  }
+
+  @Test
+  void execute_buyAndSellAtTheSamePrice_realizedIsLossOfBothCommissions() {
+    logIn();
+    deposit("10000.00");
+    CommissionPolicy policy = new FlatFeeCommission();
+    Trade bought = trade("AAPL", OrderSide.BUY, 1, "100.00");
+    dao.account.orElseThrow().addPosition(bought);
+    dao.trades.add(bought);
+    dao.entries.add(JournalEntryFactory.forBuy("e-buy", bought.soldAt(), bought,
+        policy.commissionFor(1, bought.pricePerShare())));
+    Trade sold = trade("AAPL", OrderSide.SELL, 1, "100.00");
+    dao.account.orElseThrow().popPosition(sold);
+    dao.trades.add(sold);
+    dao.entries.add(JournalEntryFactory.forSell("e-sell", sold.soldAt(), sold,
+        Money.of("100.00"), policy.commissionFor(1, sold.pricePerShare())));
+
+    interactor.execute();
+
+    assertEquals(Money.of("-9.90"), presenter.success.realizedGain());
   }
 
   @Test
@@ -580,7 +603,8 @@ class PortfolioInteractorTest {
     Trade trade = trade(ticker, OrderSide.BUY, quantity, price);
     dao.account.orElseThrow().addPosition(trade);
     dao.trades.add(trade);
-    dao.entries.add(JournalEntryFactory.forBuy("e-" + trade.id(), NOW, trade, Money.ZERO));
+    dao.entries.add(
+        JournalEntryFactory.forBuy("e-" + trade.id(), trade.soldAt(), trade, Money.ZERO));
   }
 
   private void sell(String ticker, long quantity, String price) {
@@ -594,7 +618,8 @@ class PortfolioInteractorTest {
       costRemoved = costRemoved.subtract(left.getTotalCost());
     }
     dao.entries.add(
-        JournalEntryFactory.forSell("e-" + trade.id(), NOW, trade, costRemoved, Money.ZERO));
+        JournalEntryFactory.forSell(
+            "e-" + trade.id(), trade.soldAt(), trade, costRemoved, Money.ZERO));
   }
 
   private Trade trade(String ticker, OrderSide side, long quantity, String price) {
