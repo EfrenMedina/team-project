@@ -39,7 +39,7 @@ class InMemoryStockDataGatewayTest {
   // ---- Quotes: 60 seconds ----
 
   @Test
-  void getQuote_askedTwiceWithinAMinute_asksTheSourceOnce() throws Exception {
+  void getQuote_askedTwiceWithinOneMinute_asksTheSourceOnce() throws Exception {
     Quote first = cache.getQuote("AAPL");
     clock.advance(Duration.ofSeconds(59));
     Quote second = cache.getQuote("AAPL");
@@ -49,7 +49,7 @@ class InMemoryStockDataGatewayTest {
   }
 
   @Test
-  void getQuote_askedAgainAfterAMinute_asksTheSourceAgain() throws Exception {
+  void getQuote_askedAgainAfterOneMinute_asksTheSourceAgain() throws Exception {
     cache.getQuote("AAPL");
     clock.advance(Duration.ofSeconds(60));
     cache.getQuote("AAPL");
@@ -69,7 +69,7 @@ class InMemoryStockDataGatewayTest {
   // ---- Profiles and histories: 24 hours ----
 
   @Test
-  void getProfile_keptForADay() throws Exception {
+  void getProfile_keptForOneDay() throws Exception {
     cache.getProfile("AAPL");
     clock.advance(Duration.ofHours(24).minusSeconds(1));
     cache.getProfile("AAPL");
@@ -81,7 +81,7 @@ class InMemoryStockDataGatewayTest {
   }
 
   @Test
-  void getDailyHistory_keptForADay() throws Exception {
+  void getDailyHistory_keptForOneDay() throws Exception {
     cache.getDailyHistory("AAPL", FROM, TO);
     clock.advance(Duration.ofHours(23));
     cache.getDailyHistory("AAPL", FROM, TO);

@@ -2,8 +2,11 @@ package entity;
 
 import java.util.UUID;
 
-public class UuidIdGenerator implements IdGenerator{
-    public String nextId(){
-        return UUID.randomUUID().toString();
-    }
+/** Gives out random UUIDs as ids, which in practice never repeat. */
+public class UuidIdGenerator implements IdGenerator {
+
+  @Override
+  public String nextId() {
+    return UUID.randomUUID().toString();
+  }
 }

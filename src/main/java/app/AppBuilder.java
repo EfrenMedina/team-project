@@ -783,7 +783,7 @@ public class AppBuilder {
   }
 
   StockDataGateway getStockData() {
-    if (cache == null){
+    if (cache == null) {
       return stockData;
     }
     return cache;

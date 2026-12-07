@@ -32,9 +32,9 @@ public final class Theme {
   /** Call once at startup, before creating any Swing component. */
   public static void install() {
     FlatLaf.setGlobalExtraDefaults(Map.of(
-      "@background", "#0E1013",
-      "@foreground", "#ECEEF1",
-      "@accentColor", "#3DD68C"));
+        "@background", "#0E1013",
+        "@foreground", "#ECEEF1",
+        "@accentColor", "#3DD68C"));
     FlatDarkLaf.setup();
     UIManager.put("Table.background", SURFACE);
     UIManager.put("TextField.background", SURFACE);

@@ -1,3 +1,7 @@
 package entity;
 
-public enum OrderSide{ BUY, SELL}
+/** Whether an order or trade buys or sells shares. */
+public enum OrderSide {
+  BUY,
+  SELL
+}

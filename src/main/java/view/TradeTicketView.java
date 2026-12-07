@@ -254,6 +254,7 @@ public class TradeTicketView extends JPanel {
   public void setPreviewController(PreviewBuyController previewController) {
     this.previewController = previewController;
   }
+
   /**
    * Sets where "Sell" clicks are sent. The app calls this once, after building the sell use
    * case.

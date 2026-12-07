@@ -247,6 +247,20 @@ class SellInteractorTest {
   }
 
   @Test
+  void execute_storeFindsTheIdTakenWhenSavingRejection_isAlreadyProcessed() {
+    // Inputs: selling more than is held, while another click with the same id is saved
+    logInWithCash("10000.00");
+    holdShares("AAPL", 5, "150.00");
+    SellInteractor racing = interactorWith(new FailingStore(new DuplicateOrderException("x")));
+
+    // Action
+    racing.execute(new SellInputData("order-1", "AAPL", 6));
+
+    // Assertion
+    assertEquals(List.of("alreadyProcessed"), presenter.calls);
+  }
+
+  @Test
   void execute_sharesSoldElsewhereWhileSaving_failsWithoutSaving() {
     // Inputs
     logInWithCash("10000.00");
@@ -556,7 +570,7 @@ class SellInteractorTest {
 
     @Override
     public void saveRejectedOrder(Order order) {
-      dataAccess.saveRejectedOrder(order);
+      throw failure;
     }
   }
 

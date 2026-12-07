@@ -161,6 +161,15 @@ class WatchlistInteractorsTest {
     assertEquals(List.of("AAPL"), saved());
   }
 
+  @Test
+  void remove_notLoggedIn_fails() {
+    session.clear();
+
+    remove.execute(new WatchlistInputData("AAPL"));
+
+    assertEquals(RemoveFromWatchlistInteractor.NOT_LOGGED_IN, presenter.error);
+  }
+
   // ---- List ----
 
   @Test

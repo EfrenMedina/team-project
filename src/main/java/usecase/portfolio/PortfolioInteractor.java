@@ -115,8 +115,10 @@ public class PortfolioInteractor implements PortfolioInputBoundary {
     Money todayChange = Money.ZERO;
     // Sorted by ticker so the table doesn't jump around between loads.
     for (String ticker : new TreeSet<>(account.getAllPositions().keySet())) {
+      // Null if a sale removed it since the list was read. An account never holds an empty
+      // position: it removes one once every share is sold.
       Position position = account.getPosition(ticker);
-      if (position == null || position.isEmpty()) {
+      if (position == null) {
         continue;
       }
       PortfolioOutputData.Holding holding =
@@ -132,8 +134,7 @@ public class PortfolioInteractor implements PortfolioInputBoundary {
     }
     // Stocks sold out today aren't holdings any more, but their trades still moved today.
     for (Map.Entry<String, TodaysTrades> traded : today.entrySet()) {
-      Position position = account.getPosition(traded.getKey());
-      if (position == null || position.isEmpty()) {
+      if (account.getPosition(traded.getKey()) == null) {
         Money change = soldOutChange(traded.getKey(), traded.getValue());
         if (change != null) {
           todayChange = todayChange.add(change);

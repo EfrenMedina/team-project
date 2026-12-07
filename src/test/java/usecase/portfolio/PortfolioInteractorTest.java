@@ -459,6 +459,32 @@ class PortfolioInteractorTest {
   }
 
   @Test
+  void execute_tickerNoLongerHeldWhenItsPositionIsRead_isSkipped() {
+    // Inputs: the ticker list still names GONE, as when a sale lands between reading the
+    // list and reading the position
+    dao.account = Optional.of(new Account("acc-1", "u-1") {
+      @Override
+      public synchronized Map<String, Long> getAllPositions() {
+        Map<String, Long> all = new HashMap<>(super.getAllPositions());
+        all.put("GONE", 5L);
+        return all;
+      }
+    });
+    logIn();
+    deposit("1000.00");
+    buy("AAPL", 2, "100.00");
+    prices.price("AAPL", "110.00", "100.00");
+
+    // Action
+    interactor.execute();
+
+    // Assertion: only AAPL, and nothing asked about GONE
+    PortfolioOutputData out = presenter.success;
+    assertEquals(1, out.holdings().size());
+    assertEquals("AAPL", out.holdings().get(0).ticker());
+  }
+
+  @Test
   void execute_priceUnavailable_countsThatHoldingAtCostAndNamesIt() {
     logIn();
     deposit("1000.00");
