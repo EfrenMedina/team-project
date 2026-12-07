@@ -13,11 +13,13 @@ import entity.OrderException;
 import entity.OrderSide;
 import entity.Position;
 import entity.Quote;
+import entity.RealizedSales;
 import entity.Trade;
 import entity.TradeException;
 import entity.User;
 import java.time.Clock;
 import java.time.Instant;
+import java.util.List;
 import java.util.Locale;
 import java.util.Objects;
 import java.util.Optional;
@@ -25,6 +27,7 @@ import usecase.buy.DuplicateOrderException;
 import usecase.shared.SessionHolder;
 import usecase.shared.StockDataGateway;
 import usecase.shared.StockDataUnavailableException;
+import usecase.tradehistory.TradeHistoryFilter;
 
 /**
  * Sells shares at the current market price for the logged-in user. It mirrors the buy use
@@ -254,14 +257,23 @@ public class SellInteractor implements SellInputBoundary {
     }
 
     // Read back what was saved, which includes anything that happened in the meantime.
-    Money cashAfter = LedgerBalance.balanceOf(
-        LedgerAccount.CASH, dataAccess.findJournalEntries(accountId));
+    List<JournalEntry> entries = dataAccess.findJournalEntries(accountId);
+    Money cashAfter = LedgerBalance.balanceOf(LedgerAccount.CASH, entries);
+    // The gain after this sale's commission and the buy commissions of the shares sold, the
+    // same number the realized gains report shows.
+    Money gain = proceeds.subtract(costRemoved).subtract(commission);
+    for (RealizedSales.Sale sale : RealizedSales.of(dataAccess.findTrades(
+        new TradeHistoryFilter(accountId, ticker, null, null)), entries)) {
+      if (sale.trade().id().equals(trade.id())) {
+        gain = sale.gainAfterFees();
+      }
+    }
     long sharesLeft = dataAccess.findAccountByUserId(userId)
         .map(saved -> saved.getTotalTicketHeld(ticker))
         .orElse(0L);
     SellOutputData sold = new SellOutputData(
         ticker, amount, trade.pricePerShare(), proceeds, commission, costRemoved,
-        proceeds.subtract(costRemoved), cashAfter, sharesLeft);
+        gain, cashAfter, sharesLeft);
     showIfStillLoggedIn(userId, () -> presenter.prepareSuccessView(sold));
   }
 

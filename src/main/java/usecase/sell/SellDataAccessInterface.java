@@ -7,6 +7,7 @@ import entity.Trade;
 import java.util.List;
 import java.util.Optional;
 import usecase.buy.DuplicateOrderException;
+import usecase.tradehistory.TradeHistoryFilter;
 
 /**
  * The data the sell use case reads and saves. The methods have the same signatures as the buy
@@ -37,6 +38,15 @@ public interface SellDataAccessInterface {
    * @return the account's journal entries, or an empty list if there are none
    */
   List<JournalEntry> findJournalEntries(String accountId);
+
+  /**
+   * Finds an account's trades that match the filter, so the buy commissions of the shares
+   * sold can be taken off the realized gain.
+   *
+   * @param filter the account, and the optional ticker and date limits
+   * @return the matching trades, oldest first; an empty list if there are none
+   */
+  List<Trade> findTrades(TradeHistoryFilter filter);
 
   /**
    * Saves a filled sell all-or-nothing: the order, the trade, the account's position and the

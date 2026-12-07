@@ -371,7 +371,10 @@ class AppBuilderTest {
       button(ticket, "Sell").doClick();
     });
     waitForLabelStartingWith(ticket, "Sold 2 AAPL");
-    assertTrue(hasLabel(ticket, "Realized gain"));
+    // Same recorded price as the buy, so the result is the commissions: the sale's $4.95 plus
+    // 2/5 of the buy's $4.95, as on the realized gains report
+    assertTrue(hasLabel(ticket, "Realized loss"));
+    assertTrue(hasLabel(ticket, Formatters.MINUS + "$6.93"));
     assertTrue(hasLabel(ticket, "3"));
     // The sale is charged the same $4.95 commission as the buy: its rows are Proceeds, the
     // amount, Commission, the fee

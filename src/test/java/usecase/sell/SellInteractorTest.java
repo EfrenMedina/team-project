@@ -38,6 +38,7 @@ import org.junit.jupiter.api.Test;
 import usecase.buy.DuplicateOrderException;
 import usecase.shared.StockDataGateway;
 import usecase.shared.StockDataUnavailableException;
+import usecase.tradehistory.TradeHistoryFilter;
 
 class SellInteractorTest {
 
@@ -385,7 +386,7 @@ class SellInteractorTest {
   // ---- Commission ----
 
   @Test
-  void execute_flatFee_chargesTheFeeButLeavesItOffTheGain() {
+  void execute_flatFee_chargesTheFeeAndTakesItOffTheGain() {
     // Inputs: 10 AAPL bought at $150, now $170, and the usual $4.95 fee
     logInWithCash("10000.00");
     holdShares("AAPL", 10, "150.00");
@@ -395,9 +396,9 @@ class SellInteractorTest {
     // Action
     flatFee.execute(new SellInputData("order-1", "AAPL", 5));
 
-    // Assertion: cash gets the proceeds less the fee; the gain is proceeds less cost
+    // Assertion: cash gets the proceeds less the fee; the gain is proceeds less cost less fee
     assertEquals(new SellOutputData("AAPL", 5, Money.of("170.00"), Money.of("850.00"),
-        Money.of("4.95"), Money.of("750.00"), Money.of("100.00"), Money.of("9345.05"), 5),
+        Money.of("4.95"), Money.of("750.00"), Money.of("95.05"), Money.of("9345.05"), 5),
         presenter.success);
     assertEquals(Money.of("9345.05"), cash());
     assertEquals(Money.of("4.95"), LedgerBalance.balanceOf(
@@ -544,6 +545,11 @@ class SellInteractorTest {
     }
 
     @Override
+    public List<Trade> findTrades(TradeHistoryFilter filter) {
+      return dataAccess.findTrades(filter);
+    }
+
+    @Override
     public void executeTrade(Order order, Trade trade, JournalEntry journalEntry) {
       throw failure;
     }
@@ -587,6 +593,11 @@ class SellInteractorTest {
     @Override
     public List<JournalEntry> findJournalEntries(String accountId) {
       return dataAccess.findJournalEntries(accountId);
+    }
+
+    @Override
+    public List<Trade> findTrades(TradeHistoryFilter filter) {
+      return dataAccess.findTrades(filter);
     }
 
     @Override

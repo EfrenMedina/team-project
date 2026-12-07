@@ -23,7 +23,7 @@ import java.util.Objects;
  * @param totalValue cash plus stocks value
  * @param allTimeGain total value minus the money deposited; negative for a loss
  * @param allTimePercent the all-time gain as a percentage of the money deposited
- * @param realizedGain the gains and losses already locked in by selling, from the ledger
+ * @param realizedGain the gains and losses already locked in by selling, after commissions
  * @param unpricedTickers the tickers whose price couldn't be fetched, sorted
  */
 public record PortfolioOutputData(

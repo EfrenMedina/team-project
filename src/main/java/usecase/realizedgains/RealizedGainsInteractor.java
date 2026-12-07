@@ -2,11 +2,8 @@ package usecase.realizedgains;
 
 import entity.Account;
 import entity.JournalEntry;
-import entity.JournalEntryFactory;
-import entity.LedgerAccount;
-import entity.LedgerBalance;
 import entity.Money;
-import entity.OrderSide;
+import entity.RealizedSales;
 import entity.Trade;
 import entity.User;
 import java.math.BigDecimal;
@@ -15,8 +12,6 @@ import java.time.Instant;
 import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.Comparator;
-import java.util.HashMap;
-import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -33,16 +28,9 @@ import usecase.tradehistory.TradeHistoryFilter;
  * ticker.
  *
  * <p>Every number comes from what the buy and sell use cases saved. The proceeds are the sale
- * trade's price times its quantity. The cost basis is read from the sale's journal entry (its
- * Investments at cost credit). The fees are the commissions actually charged, read from the
- * Commission expense lines of the entries: the sale's own, plus the buy commissions of the
- * shares sold (a sale of half the shares takes half of them, like the average cost). The
- * commission policy decided those amounts when each trade was made, so nothing is hard-coded
- * here and a later change of fee doesn't rewrite past sales. The gain is after both fees, so
- * buying and selling at the same price shows a loss of the two commissions. A trade's entry is
- * the one saved with it: same account, same time and the description
- * {@link JournalEntryFactory#buyDescription} or {@link JournalEntryFactory#sellDescription}
- * gives it.
+ * trade's price times its quantity; the cost basis, fees and gain come from
+ * {@link RealizedSales}, which reads them from the ledger. Gains are after fees, so buying and
+ * selling at the same price shows a loss of the two commissions.
  *
  * <p>Years are calendar years in UTC, the time zone trade history shows.
  */
@@ -94,37 +82,15 @@ public class RealizedGainsInteractor implements RealizedGainsInputBoundary {
     List<Trade> trades = dataAccess.findTrades(new TradeHistoryFilter(accountId, null, null, null));
     List<JournalEntry> entries = dataAccess.findJournalEntries(accountId);
 
-    // Replay the trades oldest first, so each sale knows the buy fees of the shares it sold.
     // Every year is kept, so the year list is complete.
-    List<Trade> ordered = new ArrayList<>();
-    for (Trade trade : trades) {
-      if (trade.soldAt() != null) {
-        ordered.add(trade);
-      }
-    }
-    ordered.sort(Comparator.comparing(Trade::soldAt));
-
     Integer year = inputData.year();
     Set<Integer> years = new TreeSet<>(Comparator.reverseOrder());
     List<RealizedGainsOutputData.Sale> rows = new ArrayList<>();
-    Set<String> usedEntries = new HashSet<>();
-    Map<String, BuyFees> buyFees = new HashMap<>();
-    for (Trade trade : ordered) {
-      JournalEntry entry = entryOf(trade, entries, usedEntries);
-      if (entry == null) {
-        continue;
-      }
-      usedEntries.add(entry.id());
-      BuyFees held = buyFees.computeIfAbsent(trade.ticker(), t -> new BuyFees());
-      if (trade.side() == OrderSide.BUY) {
-        held.add(trade.quantity(), commissionOf(entry));
-        continue;
-      }
-      Money buyFee = held.remove(trade.quantity());
-      int saleYear = yearOf(trade.soldAt());
+    for (RealizedSales.Sale sale : RealizedSales.of(trades, entries)) {
+      int saleYear = yearOf(sale.trade().soldAt());
       years.add(saleYear);
       if (year == null || year == saleYear) {
-        rows.add(toSale(trade, entry, buyFee));
+        rows.add(toSale(sale));
       }
     }
     rows.sort(Comparator.comparing(RealizedGainsOutputData.Sale::soldAt).reversed());
@@ -139,75 +105,14 @@ public class RealizedGainsInteractor implements RealizedGainsInputBoundary {
     presenter.prepareSuccessView(output);
   }
 
-  /**
-   * The buy commissions of the shares of one ticker still held. A sale takes the same share
-   * of them as of the shares, like the average cost of a position.
-   */
-  private static final class BuyFees {
-    private long shares;
-    private long feeCents;
-
-    void add(long quantity, Money fee) {
-      shares += quantity;
-      feeCents += fee.toCents();
-    }
-
-    /** Takes off the fees of {@code quantity} shares and returns them. */
-    Money remove(long quantity) {
-      long taken;
-      if (shares <= 0) {
-        taken = 0;
-      } else if (quantity >= shares) {
-        taken = feeCents;
-      } else {
-        taken = BigDecimal.valueOf(feeCents)
-            .multiply(BigDecimal.valueOf(quantity))
-            .divide(BigDecimal.valueOf(shares), 0, RoundingMode.HALF_EVEN)
-            .longValueExact();
-      }
-      shares = Math.max(0, shares - quantity);
-      feeCents -= taken;
-      return Money.ofCents(taken);
-    }
-  }
-
-  /** Finds the unused entry saved with a trade, or null if there is none. */
-  private static JournalEntry entryOf(
-      Trade trade, List<JournalEntry> entries, Set<String> usedEntries) {
-    String description = trade.side() == OrderSide.SELL
-        ? JournalEntryFactory.sellDescription(trade)
-        : JournalEntryFactory.buyDescription(trade);
-    for (JournalEntry entry : entries) {
-      if (!usedEntries.contains(entry.id())
-          && entry.postedAt().equals(trade.soldAt())
-          && entry.description().equals(description)
-          && entry.accountId().equals(trade.accountId())) {
-        return entry;
-      }
-    }
-    return null;
-  }
-
-  /** The commission an entry charged, as the commission policy worked it out at the time. */
-  private static Money commissionOf(JournalEntry entry) {
-    return LedgerBalance.balanceOf(LedgerAccount.COMMISSION_EXPENSE, List.of(entry));
-  }
-
-  /**
-   * Builds one row from a sale, its journal entry and the buy fees of the shares sold. The
-   * gain is after both fees: proceeds minus cost basis minus the buy and sell commissions.
-   */
-  private static RealizedGainsOutputData.Sale toSale(
-      Trade trade, JournalEntry entry, Money buyFee) {
-    List<JournalEntry> one = List.of(entry);
-    // Investments at cost grows with a debit, so a sale's credit gives a negative balance.
-    Money costBasis =
-        Money.ZERO.subtract(LedgerBalance.balanceOf(LedgerAccount.INVESTMENTS_AT_COST, one));
-    Money fees = buyFee.add(commissionOf(entry));
-    Money gain = LedgerBalance.balanceOf(LedgerAccount.REALIZED_GAINS, one).subtract(fees);
+  /** Builds one row from a sale. */
+  private static RealizedGainsOutputData.Sale toSale(RealizedSales.Sale sale) {
+    Trade trade = sale.trade();
+    Money costBasis = sale.costBasis();
+    Money gain = sale.gainAfterFees();
     return new RealizedGainsOutputData.Sale(
-        trade.soldAt(), trade.ticker(), trade.quantity(), trade.total(), costBasis, fees, gain,
-        percentOf(gain, costBasis));
+        trade.soldAt(), trade.ticker(), trade.quantity(), trade.total(), costBasis, sale.fees(),
+        gain, percentOf(gain, costBasis));
   }
 
   /** Adds up the rows shown into the totals, the gains and losses, and each ticker's net. */
