@@ -77,6 +77,8 @@ commission and the share of the buy commissions that belongs to the shares sold,
 share as the cost: this sale sold 5 of the 10 shares, so half of the $1 buy fee. The report
 shows a gain of 100 − 1 − 0.50 = **$98.50**, with $1.50 of fees. It reads both fees from the
 `COMMISSION_EXPENSE` lines of the entries, so a later change of fee doesn't rewrite past sales.
+Portfolio's Realized P/L and the sell confirmation show the same after-fees figure, because
+all three work it out with `RealizedSales`.
 
 ### Balances after all three entries
 

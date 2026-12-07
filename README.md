@@ -112,7 +112,9 @@ and history for a day, to stay within the free plans (60 and 8 requests a minute
 
 **Money.** Amounts are integer cents. Cash is never stored as a number: every movement is a
 balanced journal entry, and balances are worked out from the ledger
-([`docs/ledger.md`](docs/ledger.md)). Each trade pays a $4.95 commission (`FlatFeeCommission`).
+([`docs/ledger.md`](docs/ledger.md)). Every buy and sell pays a flat commission, $4.95 unless
+`commission.fee` in `config.properties` says otherwise (0 for none). Realized gains are shown after
+fees: the sale's commission and the buy commissions of the shares sold.
 
 **Persistence.** In real mode everything is saved in SQLite: users, accounts, orders, trades,
 positions, journal entries and watchlists. A trade's order, trade, position and journal entry are
